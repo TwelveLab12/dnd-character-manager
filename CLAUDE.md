@@ -26,9 +26,11 @@ pnpm generate:icons  # régénère les icônes PWA/favicon (d20) — utilitaire 
 - **`src/domain/`** — types D&D et calculs (`calculations/`) purs, zéro dépendance framework,
   testables sans monter de composant React.
 - **`src/repositories/`** — contrats indépendants de l'implémentation (`contracts/`) ; v1 =
-  `local-storage/`. `repository-provider.tsx` est le seul point d'instanciation — une future
-  implémentation API/DB ne changerait que ce fichier. Voir
-  [docs/adr/0002](docs/adr/0002-repository-pattern-localstorage-v1.md).
+  `local-storage/`. `repository-provider.tsx` est le seul point d'instanciation. localStorage reste
+  la source de vérité : la synchronisation Supabase est un module à part, branché dans ce fichier,
+  pas une implémentation qui remplacerait celle-ci. Voir
+  [docs/adr/0002](docs/adr/0002-repository-pattern-localstorage-v1.md) et
+  [docs/adr/0075](docs/adr/0075-optional-account-local-first-sync.md).
 - **`src/stores/`** — un store Zustand par ressource, créé par une factory qui reçoit le
   repository en paramètre (testable avec un repository en mémoire factice, sans React). Instancié
   une seule fois dans `store-provider.tsx`, imbriqué dans `RepositoryProvider`
