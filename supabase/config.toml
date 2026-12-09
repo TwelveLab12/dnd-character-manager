@@ -1,0 +1,39 @@
+# Local, disposable Supabase (`pnpm db:start`), described for the Supabase CLI. Only the project's
+# own settings are written: everything else keeps the defaults of the installed CLI.
+# Reference: https://supabase.com/docs/guides/local-development/cli/config
+# This file describes the LOCAL database: never `supabase config push` (.claude/kit/supabase.md).
+
+# Ports : chaque port exposé sur le poste vaut celui de la CLI + 10 (54321 → 54331…). La base
+# locale de workout-manager garde les ports par défaut, et les deux piles doivent pouvoir tourner
+# en même temps sans que l'une arrête l'autre (#228). Un port ajouté ici suit la même règle. En CI,
+# les ports sont libres ; `supabase status -o env` donne l'URL réelle, rien n'y est codé en dur.
+
+# Tells apart the stacks of several projects on the same machine (Docker container names).
+project_id = "dnd-character-manager"
+
+[api]
+port = 54331
+# A table, view or function of `public` is only reachable through the API once its migration grants
+# it (GRANT), as on hosted projects since 2026-10-30.
+auto_expose_new_tables = false
+
+[db]
+port = 54332
+shadow_port = 54330
+# Postgres major of the hosted project (`SHOW server_version;`): keep them aligned.
+major_version = 17
+
+[db.pooler]
+port = 54339
+
+[studio]
+port = 54333
+
+[local_smtp]
+port = 54334
+
+[analytics]
+port = 54337
+
+[edge_runtime]
+inspector_port = 8093
