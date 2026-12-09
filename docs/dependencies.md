@@ -49,10 +49,21 @@ d'ajouter ou d'évaluer une nouvelle dépendance, et à tenir à jour dans la m�
 - **@vitest/coverage-v8** — rapport de couverture (`pnpm test:coverage`).
 - **axe-core** — moteur d'audit d'accessibilité des tests Vitest (`src/test/a11y.ts`,
   `*.a11y.test.tsx`).
+- **@electric-sql/pglite** — Postgres en mémoire (WASM) pour Vitest, sans Docker :
+  `src/test/supabase-database.ts` y applique les migrations de `supabase/migrations/` comme la CLI,
+  et `src/test/supabase-rls.test.ts` échoue si une table de `public` n'a pas la sécurité par ligne
+  (module supabase du kit). Il accepte le déclencheur d'événements `ensure_rls` de
+  l'[ADR 0076](adr/0076-personal-documents-and-group-data.md), qui y est donc testable.
 - **@playwright/test** — tests end-to-end dans Chromium, sur le build de production en CI
   (`pnpm test:e2e`, `e2e/`).
 - **@axe-core/playwright** — audit axe (WCAG 2.2 AA et bonnes pratiques) des pages rendues dans les
   tests e2e (`e2e/a11y.spec.ts`).
+- **supabase** — CLI Supabase : base locale et jetable sous Docker (`pnpm db:start`, ports décalés
+  dans `supabase/config.toml`), migrations, types de la base (`pnpm db:types`) et job CI
+  `supabase` ([ADR 0075](adr/0075-optional-account-local-first-sync.md)). En version exacte, sans
+  `^` (ADR 0013 du kit) : elle fixe les images Docker de la base locale, donc chaque montée a sa
+  propre PR Dependabot, hors du groupe `minor-and-patch`, testée par le job `supabase`. Aucune
+  commande vers le projet hébergé n'est lancée par un agent (`.claude/kit/supabase.md`).
 - **tsx** — exécution TypeScript directe pour les utilitaires manuels de `scripts/`
   (`convert-open5e-spells.ts`, voir [ADR 0004](adr/0004-json-import-export-open5e-schema.md), et
   `generate-icons.ts`), pas utilisé en CI.
