@@ -22,9 +22,14 @@ const A11Y = { tag: "@a11y" };
 // Pages that need a Supabase project in the build: also tagged @supabase, so that the CI
 // `supabase` job, which builds against the local database, audits them. Skipped elsewhere.
 const SUPABASE_A11Y = { tag: ["@a11y", "@supabase"] };
+// With Supabase, the home page also changes: it gains a link to /account. Audited again there.
 const AUDITED = [
   ...ROUTES.map((route) => ({ route, details: A11Y, needsSupabase: false })),
-  ...SUPABASE_ROUTES.map((route) => ({ route, details: SUPABASE_A11Y, needsSupabase: true })),
+  ...["/", ...SUPABASE_ROUTES].map((route) => ({
+    route,
+    details: SUPABASE_A11Y,
+    needsSupabase: true,
+  })),
 ];
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -249,7 +254,7 @@ async function scriptFocus(page: Page) {
 }
 
 for (const { route, details, needsSupabase } of AUDITED) {
-  test.describe(`a11y ${route}`, details, () => {
+  test.describe(`a11y ${route}${needsSupabase ? " (Supabase)" : ""}`, details, () => {
     test.skip(
       needsSupabase && !process.env.NEXT_PUBLIC_SUPABASE_URL,
       "NEXT_PUBLIC_SUPABASE_URL is not set: this page does not exist in this build",
@@ -345,14 +350,27 @@ for (const { route, details, needsSupabase } of AUDITED) {
   });
 }
 
-test("page titles are unique (RGAA 8.6)", A11Y, async ({ page }) => {
+async function expectUniqueTitles(page: Page, routes: string[]) {
   const titles: string[] = [];
-  for (const route of ROUTES) {
+  for (const route of routes) {
     await page.goto(route);
     titles.push(await page.title());
   }
   expect(new Set(titles).size, titles.join(" / ")).toBe(titles.length);
+}
+
+test("page titles are unique (RGAA 8.6)", A11Y, async ({ page }) => {
+  await expectUniqueTitles(page, ROUTES);
 });
+
+test(
+  "page titles are unique, Supabase pages included (RGAA 8.6)",
+  SUPABASE_A11Y,
+  async ({ page }) => {
+    test.skip(!process.env.NEXT_PUBLIC_SUPABASE_URL, "NEXT_PUBLIC_SUPABASE_URL is not set");
+    await expectUniqueTitles(page, [...ROUTES, ...SUPABASE_ROUTES]);
+  },
+);
 
 // The 404 is a page template too, and the one nobody looks at.
 test("404 page has no WCAG 2.2 AA violation (axe)", A11Y, async ({ page }) => {

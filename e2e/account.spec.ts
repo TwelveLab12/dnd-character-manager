@@ -43,8 +43,10 @@ function localStack(): LocalStack {
   return { apiUrl, secretKey, mailpitUrl };
 }
 
+// Sans tiret ni point avant « @ » : une adresse longue sans point de coupure, le cas qui ferait
+// défiler la page à 320 px si elle n'était pas coupée (WCAG 1.4.10).
 function uniqueEmail(label: string): string {
-  return `e2e-${label}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+  return `e2e${label}${Date.now()}${Math.random().toString(36).slice(2, 8)}@example.com`;
 }
 
 /** Un compte neuf, confirmé, créé comme depuis le tableau de bord (inscriptions fermées). */
@@ -132,6 +134,13 @@ test.describe("compte : connexion par e-mail", { tag: "@supabase" }, () => {
     await page.getByRole("button", { name: "Me connecter" }).click();
     await expect(page.getByRole("heading", { level: 2, name: "Connecté" })).toBeFocused();
     await expect(page.getByText(email)).toBeVisible();
+
+    // L'adresse, longue et sans point de coupure, ne fait pas défiler la page à 320 px.
+    await page.setViewportSize({ width: 320, height: 640 });
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
 
     // La session est gardée par le navigateur.
     await page.reload();
