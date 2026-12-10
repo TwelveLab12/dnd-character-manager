@@ -4,12 +4,14 @@ import NotFound from "@/app/not-found";
 import OfflinePage from "@/app/offline/page";
 import { RepositoryProvider } from "@/repositories/repository-provider";
 import { StoreProvider } from "@/stores/store-provider";
+import { AccountPage } from "@/features/account/account-page";
 import { ChangelogPage } from "@/features/changelog/changelog-page";
 import { CharacterList } from "@/features/character-list/character-list";
 import { SpellLibrary } from "@/features/spell-library/spell-library";
 import { CharacterPlay } from "@/features/character-play/character-play";
 import { CharacterSheet } from "@/features/character-sheet/character-sheet";
 import { LocalStorageCharacterRepository } from "@/repositories/local-storage/local-storage-character-repository";
+import { FakeAuthService } from "@/test/fake-auth-service";
 import { makeTestCharacter } from "@/test/fixtures";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -38,6 +40,7 @@ describe("Bouton plein écran sur toutes les pages", () => {
     ["Nouveautés", <ChangelogPage key="changelog" />],
     ["hors ligne", <OfflinePage key="offline" />],
     ["page introuvable", <NotFound key="not-found" />],
+    ["compte", <AccountPage key="account" auth={new FakeAuthService()} />],
     ["fiche en mode jeu", <CharacterPlay key="play" characterId="hero" />],
     ["configuration d'un personnage", <CharacterSheet key="edit" characterId="hero" />],
   ])("%s : propose de quitter le plein écran", async (_page, page) => {
