@@ -23,7 +23,37 @@ export type Database = {
   };
   public: {
     Tables: {
-      [_ in never]: never;
+      documents: {
+        Row: {
+          data: NonNullable<Json>;
+          deleted_at: string | null;
+          id: string;
+          kind: string;
+          owner_id: string;
+          synced_at: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          data: NonNullable<Json>;
+          deleted_at?: string | null;
+          id: string;
+          kind: string;
+          owner_id?: string;
+          synced_at?: string;
+          updated_at: string;
+        };
+        Update: {
+          data?: NonNullable<Json>;
+          deleted_at?: string | null;
+          id?: string;
+          kind?: string;
+          owner_id?: string;
+          synced_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
