@@ -17,6 +17,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
   {
+    id: "2026-12-11-import-older-version",
+    date: "2026-12-11",
+    title: "Import : une fiche plus ancienne est signalée",
+    changes: [
+      "Dans l’aperçu d’un import, une fiche plus ancienne que celle de cet appareil est signalée : elle la remplacera quand même, ce qui permet de revenir à une sauvegarde.",
+      "Une fiche identique à celle de l’appareil n’est plus réécrite, ni comptée parmi les mises à jour.",
+    ],
+  },
+  {
     id: "2026-11-20-focus-character-pages",
     date: "2026-11-20",
     title: "Repère de focus visible sur les fiches de personnage",

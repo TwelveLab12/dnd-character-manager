@@ -1,0 +1,21 @@
+/**
+ * Date d'une modification locale d'un document synchronisé (docs/adr/0078) : l'heure de l'appareil,
+ * mais toujours après la version qu'on modifie.
+ *
+ * « La plus récente gagne » compare les dates des appareils (docs/adr/0075). Un appareil en retard
+ * d'horloge qui vient de recevoir une version datée de 12 h 05 et la modifie à 12 h 01 (son heure)
+ * produirait une version « plus ancienne » que celle qu'il a vue : elle ne partirait jamais, ou le
+ * serveur l'ignorerait. Avec un millième de seconde de plus que la version précédente, une
+ * modification gagne toujours sur la version dont elle part.
+ */
+export function nextUpdatedAt(previous: string | undefined, now: Date = new Date()): string {
+  const previousMs = previous === undefined ? Number.NaN : Date.parse(previous);
+  const nowMs = now.getTime();
+  if (Number.isNaN(previousMs) || nowMs > previousMs) return new Date(nowMs).toISOString();
+  return new Date(previousMs + 1).toISOString();
+}
+
+/** Compare deux dates de documents : négatif si `a` est plus ancienne, 0 si égales. */
+export function compareUpdatedAt(a: string, b: string): number {
+  return Date.parse(a) - Date.parse(b);
+}

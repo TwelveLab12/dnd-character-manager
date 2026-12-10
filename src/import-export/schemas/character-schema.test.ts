@@ -8,6 +8,24 @@ describe("characterSchema", () => {
     expect(characterSchema.parse(character)).toEqual(character);
   });
 
+  it("keeps unknown fields, at the top level and in nested objects (docs/adr/0075, rule c)", () => {
+    const base = makeTestCharacter({
+      inventory: [{ id: "rope", name: "Corde", quantity: 1 }],
+    });
+    const fromNewerVersion = {
+      ...base,
+      futureField: { nested: true },
+      hitPoints: { ...base.hitPoints, futureHitPointField: 3 },
+      inventory: [{ ...base.inventory[0], futureItemField: "x" }],
+    };
+    expect(characterSchema.parse(fromNewerVersion)).toEqual(fromNewerVersion);
+  });
+
+  it("accepts a logical deletion date", () => {
+    const deleted = makeTestCharacter({ deletedAt: "2026-12-11T00:00:00.000Z" });
+    expect(characterSchema.parse(deleted)).toEqual(deleted);
+  });
+
   it("defaults createdAt/updatedAt and the array fields when omitted", () => {
     const {
       createdAt: _createdAt,

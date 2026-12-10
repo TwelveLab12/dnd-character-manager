@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { Character } from "@/domain/character";
+import type { Spell } from "@/domain/spell";
 import { characterSchema } from "./character-schema";
 import { spellSchema } from "./spell-schema";
 
@@ -14,4 +16,12 @@ export const backupSchema = z.object({
   spells: z.array(spellSchema),
 });
 
-export type Backup = z.infer<typeof backupSchema>;
+/**
+ * Le format d'une sauvegarde, sur les types du domaine : le schéma des personnages garde les champs
+ * inconnus (`looseObject`, docs/adr/0078), et son type déduit porte une signature d'index qu'une
+ * interface comme `Character` ne remplit pas.
+ */
+export interface Backup extends Omit<z.infer<typeof backupSchema>, "characters" | "spells"> {
+  characters: Character[];
+  spells: Spell[];
+}

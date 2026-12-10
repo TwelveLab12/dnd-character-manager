@@ -67,11 +67,9 @@ export function createCharacterStore(
 
     upsertMany: async (characters) => {
       const result = await repository.upsertMany(characters);
-      const byId = new Map(get().characters.map((character) => [character.id, character]));
-      for (const character of characters) {
-        byId.set(character.id, character);
-      }
-      set({ characters: [...byId.values()] });
+      // Relu plutôt que fusionné : le repository date à l'instant présent une fiche qui en remplace
+      // une, et restaure une fiche supprimée (docs/adr/0075, règle d).
+      set({ characters: await repository.list() });
       return result;
     },
 

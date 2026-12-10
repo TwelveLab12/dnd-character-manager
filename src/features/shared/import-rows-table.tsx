@@ -1,3 +1,4 @@
+import { TriangleAlert } from "lucide-react";
 import type { ImportRow } from "@/import-export/preview-import";
 
 const STATUS_LABELS: Record<ImportRow<unknown>["status"], string> = {
@@ -28,6 +29,13 @@ export function ImportRowsTable<T>({ rows }: { rows: ImportRow<T>[] }) {
                 >
                   {STATUS_LABELS[row.status]}
                 </span>
+                {row.older && (
+                  // Le texte porte l'avertissement ; l'icône n'est qu'un repère (RGAA 3.1).
+                  <p className="mt-1 flex items-start gap-1 text-xs text-foreground">
+                    <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
+                    Version plus ancienne que celle de cet appareil, qu&rsquo;elle remplacera.
+                  </p>
+                )}
                 {row.errors && (
                   <ul className="mt-1 list-disc pl-4 text-xs text-destructive">
                     {row.errors.map((message, messageIndex) => (
@@ -41,5 +49,27 @@ export function ImportRowsTable<T>({ rows }: { rows: ImportRow<T>[] }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Nombre de lignes qui remplaceront une version plus récente de l'appareil (ADR 0078). */
+export function countOlderRows(rows: readonly ImportRow<unknown>[] | null): number {
+  return rows?.filter((row) => row.older).length ?? 0;
+}
+
+/**
+ * Récapitulatif des versions plus anciennes, sous l'aperçu. Le bouton « Importer » le cite en
+ * `aria-describedby` : l'aperçu n'est pas sur le chemin du clavier, l'avertissement doit être
+ * entendu avant l'action (RGAA 7.5, WCAG 3.3.4).
+ */
+export function OlderRowsWarning({ id, count }: { id: string; count: number }) {
+  if (count === 0) return null;
+  return (
+    <p id={id} className="flex items-start gap-1 text-sm">
+      <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+      {count === 1
+        ? "1 fiche importée est plus ancienne que celle de cet appareil, qu’elle remplacera."
+        : `${count} fiches importées sont plus anciennes que celles de cet appareil, qu’elles remplaceront.`}
+    </p>
   );
 }

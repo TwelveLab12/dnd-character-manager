@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { MemoryStorage } from "@/test/memory-storage";
 import { LocalStorageClient } from "./local-storage-client";
 
 describe("LocalStorageClient", () => {
@@ -65,5 +66,45 @@ describe("LocalStorageClient", () => {
       migrate: () => ["migrated"],
     });
     expect(client.read()).toEqual([]);
+  });
+
+  describe("inspect", () => {
+    it("says the data is readable when the key is absent, or well formed", () => {
+      const client = new LocalStorageClient<string[]>("widgets", []);
+      expect(client.inspect()).toEqual({ data: [], readable: true });
+      client.write(["a"]);
+      expect(client.inspect()).toEqual({ data: ["a"], readable: true });
+    });
+
+    it("says the data is unreadable when it is corrupted", () => {
+      window.localStorage.setItem("dnd-character-manager:v1:widgets", "{not json");
+      expect(new LocalStorageClient<string[]>("widgets", []).inspect()).toEqual({
+        data: [],
+        readable: false,
+      });
+    });
+
+    it("says the data is unreadable when it comes from a newer version of the app", () => {
+      window.localStorage.setItem(
+        "dnd-character-manager:v1:widgets",
+        JSON.stringify({ schemaVersion: 3, data: ["future"] }),
+      );
+      const client = new LocalStorageClient<string[]>("widgets", [], {
+        schemaVersion: 2,
+        migrate: () => ["migrated"],
+      });
+      expect(client.inspect()).toEqual({ data: [], readable: false });
+    });
+  });
+
+  it("uses an injected storage instead of window.localStorage (another device)", () => {
+    const other = new MemoryStorage();
+    const client = new LocalStorageClient<number>("counter", 0, { storage: other });
+    client.write(7);
+    expect(client.read()).toBe(7);
+    expect(other.getItem("dnd-character-manager:v1:counter")).toBe(
+      JSON.stringify({ schemaVersion: 1, data: 7 }),
+    );
+    expect(window.localStorage.getItem("dnd-character-manager:v1:counter")).toBeNull();
   });
 });

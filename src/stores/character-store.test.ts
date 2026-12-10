@@ -78,6 +78,20 @@ describe("createCharacterStore", () => {
     expect(store.getState().characters).toEqual([expect.objectContaining({ level: 5 })]);
   });
 
+  it("shows the characters as the repository stored them after an import", async () => {
+    const repository = new InMemoryCharacterRepository();
+    const stored = makeTestCharacter({ id: "a", updatedAt: "2026-12-11T12:00:00.000Z" });
+    repository.upsertMany = async () => {
+      await repository.create(stored);
+      return { added: 1, updated: 0, skipped: 0 };
+    };
+    const store = createCharacterStore(repository);
+
+    await store.getState().upsertMany([makeTestCharacter({ id: "a" })]);
+
+    expect(store.getState().characters).toEqual([stored]);
+  });
+
   it("surfaces a repository error from load() without throwing", async () => {
     const repository = new InMemoryCharacterRepository();
     repository.list = () => Promise.reject(new Error("boom"));

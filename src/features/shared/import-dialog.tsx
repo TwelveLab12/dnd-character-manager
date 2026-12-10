@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ImportRowsTable } from "./import-rows-table";
+import { countOlderRows, ImportRowsTable, OlderRowsWarning } from "./import-rows-table";
 
 function hasEntity<T>(row: ImportRow<T>): row is ImportRow<T> & { entity: T } {
   return row.entity !== undefined;
@@ -73,6 +73,7 @@ export function ImportDialog<T>({
   const [summary, setSummary] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaId = useId();
+  const olderWarningId = useId();
 
   function reset() {
     setText("");
@@ -109,6 +110,7 @@ export function ImportDialog<T>({
   }
 
   const importable = rows?.filter(hasEntity).map((row) => row.entity) ?? [];
+  const olderCount = countOlderRows(rows);
   const invalidCount = rows?.filter((row) => row.status === "invalid").length ?? 0;
 
   async function handleImport() {
@@ -186,6 +188,7 @@ export function ImportDialog<T>({
           )}
 
           {rows && <ImportRowsTable rows={rows} />}
+          <OlderRowsWarning id={olderWarningId} count={olderCount} />
 
           {summary && <p className="text-sm">{summary}</p>}
         </div>
@@ -201,6 +204,7 @@ export function ImportDialog<T>({
               type="button"
               onClick={() => void handleImport()}
               disabled={importable.length === 0}
+              aria-describedby={olderCount > 0 ? olderWarningId : undefined}
             >
               <Upload />
               Importer ({importable.length})

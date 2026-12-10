@@ -7,6 +7,11 @@ import { normalizeLegacyCharacter } from "@/domain/migrations/normalize-legacy-c
  * (voir character-importer.ts) le renseigne par défaut (id généré) avant validation si absent du
  * JSON importé. `createdAt`/`updatedAt` sont optionnels à l'import (un JSON écrit à la main n'a
  * pas forcément ces champs) et se voient attribuer l'instant présent par défaut.
+ *
+ * Tous les objets sont des `looseObject` : un champ inconnu est gardé, pas retiré (docs/adr/0075,
+ * règle c, et docs/adr/0078). Une fiche écrite par une version plus récente de l'application garde
+ * ainsi ses nouveaux champs quand une version plus ancienne la reçoit du serveur ou l'importe, puis
+ * la renvoie. Ce schéma sert aussi bien à l'import qu'à la réception d'une fiche synchronisée.
  */
 const abilityNameSchema = z.enum([
   "strength",
@@ -17,7 +22,7 @@ const abilityNameSchema = z.enum([
   "charisma",
 ]);
 
-const abilityScoresSchema = z.object({
+const abilityScoresSchema = z.looseObject({
   strength: z.number(),
   dexterity: z.number(),
   constitution: z.number(),
@@ -27,7 +32,7 @@ const abilityScoresSchema = z.object({
 });
 
 // Pas de `max` : les PV max sont calculés (docs/adr/0027).
-const hitPointsSchema = z.object({
+const hitPointsSchema = z.looseObject({
   current: z.number(),
   temporary: z.number(),
 });
@@ -40,26 +45,26 @@ const classResourcesUsedSchema = z.partialRecord(
   z.number().int().min(0),
 );
 
-const spellcastingInfoSchema = z.object({
+const spellcastingInfoSchema = z.looseObject({
   ability: abilityNameSchema.optional(),
   spellSaveDCOverride: z.number().optional(),
   spellAttackBonusOverride: z.number().optional(),
   preparedSpellsMaxOverride: z.number().int().min(0).optional(),
 });
 
-const concentrationSchema = z.object({
+const concentrationSchema = z.looseObject({
   active: z.boolean(),
   spellId: z.string().min(1).optional(),
 });
 
-const raceSelectionSchema = z.object({
+const raceSelectionSchema = z.looseObject({
   raceId: z.string().min(1),
   abilityBonusChoices: z.array(abilityNameSchema).default([]),
 });
 
 const armorCategorySchema = z.enum(["light", "medium", "heavy", "shield"]);
 
-const armorPropertiesSchema = z.object({
+const armorPropertiesSchema = z.looseObject({
   category: armorCategorySchema,
   baseArmorClass: z.number(),
   strengthRequirement: z.number().optional(),
@@ -83,7 +88,7 @@ const damageTypeSchema = z.enum([
   "thunder",
 ]);
 
-const weaponPropertiesSchema = z.object({
+const weaponPropertiesSchema = z.looseObject({
   category: weaponCategorySchema,
   range: z.enum(["melee", "ranged"]),
   // Pas de regex stricte sur les dés : une faute de frappe ne doit pas rendre tout un personnage
@@ -95,11 +100,11 @@ const weaponPropertiesSchema = z.object({
   magicBonus: z.number().optional(),
   twoHanded: z.boolean().optional(),
   light: z.boolean().optional(),
-  thrown: z.object({ normal: z.number(), long: z.number() }).optional(),
+  thrown: z.looseObject({ normal: z.number(), long: z.number() }).optional(),
   monkWeapon: z.boolean().optional(),
 });
 
-const inventoryItemSchema = z.object({
+const inventoryItemSchema = z.looseObject({
   id: z.string().min(1),
   name: z.string().min(1),
   quantity: z.number(),
@@ -119,18 +124,18 @@ const inventoryItemSchema = z.object({
   armorClassBonus: z.number().optional(),
 });
 
-const armorClassEffectSchema = z.object({
+const armorClassEffectSchema = z.looseObject({
   id: z.string().min(1),
   name: z.string(),
   bonus: z.number(),
   trigger: z.discriminatedUnion("type", [
-    z.object({ type: z.literal("concentration"), spellId: z.string().min(1) }),
-    z.object({ type: z.literal("manual"), active: z.boolean() }),
+    z.looseObject({ type: z.literal("concentration"), spellId: z.string().min(1) }),
+    z.looseObject({ type: z.literal("manual"), active: z.boolean() }),
   ]),
 });
 
 // Forme sauvage (docs/adr/0070) : bêtes enregistrées par le joueur.
-export const beastFormSchema = z.object({
+export const beastFormSchema = z.looseObject({
   id: z.string().min(1),
   name: z.string(),
   challengeRating: z.string(),
@@ -145,7 +150,7 @@ export const beastFormSchema = z.object({
   climbSpeed: z.number().min(0).optional(),
   attacks: z
     .array(
-      z.object({
+      z.looseObject({
         id: z.string().min(1),
         name: z.string(),
         attackBonus: z.number().int(),
@@ -162,13 +167,13 @@ export const beastFormSchema = z.object({
 
 const featureRechargeSchema = z.enum(["shortRest", "longRest", "other"]);
 
-const characterSpellTagSchema = z.object({
+const characterSpellTagSchema = z.looseObject({
   spellId: z.string().min(1),
   domain: z.string().min(1).optional(),
   alwaysPrepared: z.boolean(),
 });
 
-const characterFeatureSchema = z.object({
+const characterFeatureSchema = z.looseObject({
   id: z.string().min(1),
   name: z.string().min(1),
   source: z.string(),
@@ -182,7 +187,7 @@ const characterFeatureSchema = z.object({
 const coinAmountSchema = z.number().int().min(0).default(0);
 
 /** Bourse : une monnaie absente vaut 0 — voir docs/adr/0029. */
-const currencySchema = z.object({
+const currencySchema = z.looseObject({
   platinum: coinAmountSchema,
   gold: coinAmountSchema,
   electrum: coinAmountSchema,
@@ -191,17 +196,17 @@ const currencySchema = z.object({
 });
 
 // Journal de l'aventurier (docs/adr/0071).
-const journalSessionSchema = z.object({
+const journalSessionSchema = z.looseObject({
   id: z.string().min(1),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   title: z.string().min(1).optional(),
   notes: z
-    .array(z.object({ id: z.string().min(1), text: z.string().min(1), createdAt: z.string() }))
+    .array(z.looseObject({ id: z.string().min(1), text: z.string().min(1), createdAt: z.string() }))
     .default([]),
   createdAt: z.string(),
 });
 
-const currentCharacterSchema = z.object({
+const currentCharacterSchema = z.looseObject({
   id: z.string().min(1),
   name: z.string().min(1),
   class: z.string().min(1),
@@ -217,8 +222,8 @@ const currentCharacterSchema = z.object({
   hitPointRolls: z.array(z.number().int().min(1)).optional(),
   baseMaxHitPoints: z.number().int().min(1).optional(),
   featIds: z.array(z.string().min(1)).optional(),
-  // Pas de `armorClass` : la CA est calculée. Un ancien JSON qui la contient reste importable
-  // (clé inconnue ignorée par z.object).
+  // Pas de `armorClass` : la CA est calculée. Un ancien JSON qui la contient reste importable : la
+  // clé est gardée, comme tout champ inconnu, et aucun calcul ne la lit.
   armorProficiencies: z.array(armorCategorySchema).optional(),
   removedArmorProficiencies: z.array(armorCategorySchema).optional(),
   mediumArmorMaster: z.boolean().optional(),
@@ -235,10 +240,12 @@ const currentCharacterSchema = z.object({
   skillProficiencies: z.array(z.string()).default([]),
   concentration: concentrationSchema,
   raging: z.boolean().optional(),
-  shillelagh: z.object({ itemId: z.string().min(1) }).optional(),
+  shillelagh: z.looseObject({ itemId: z.string().min(1) }).optional(),
   symbioticEntity: z.boolean().optional(),
   wildShapeForms: z.array(beastFormSchema).optional(),
-  wildShape: z.object({ formId: z.string().min(1), hitPoints: z.number().int().min(0) }).optional(),
+  wildShape: z
+    .looseObject({ formId: z.string().min(1), hitPoints: z.number().int().min(0) })
+    .optional(),
   hitDiceUsed: z.number().int().min(0).optional(),
   deathSaves: z
     .object({
@@ -249,7 +256,7 @@ const currentCharacterSchema = z.object({
   stable: z.boolean().optional(),
   exhaustion: z.number().int().min(0).max(6).optional(),
   // Pas de `meleeAttackBonus`/`rangedAttackBonus` : calculés par arme équipée. Un ancien JSON
-  // qui les contient reste importable (clés inconnues ignorées par z.object).
+  // qui les contient reste importable : les clés sont gardées, et aucun calcul ne les lit.
   weaponProficiencies: z.array(weaponCategorySchema).optional(),
   removedWeaponProficiencies: z.array(weaponCategorySchema).optional(),
   martialArts: z.boolean().optional(),
@@ -268,6 +275,8 @@ const currentCharacterSchema = z.object({
   themeId: z.string().min(1).optional(),
   notes: z.string().min(1).optional(),
   journal: z.array(journalSessionSchema).optional(),
+  // Suppression logique (docs/adr/0075, règle a) : présente dans une fiche reçue du serveur.
+  deletedAt: z.string().min(1).optional(),
   createdAt: z
     .string()
     .min(1)
