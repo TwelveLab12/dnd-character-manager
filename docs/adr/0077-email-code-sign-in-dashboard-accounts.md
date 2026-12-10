@@ -65,7 +65,7 @@ Précise la règle 5 de 0075.
 - Une invitation ne connecte pas encore : la session n'est pas reprise sur l'accueil, et l'invité
   doit ouvrir son lien avant de pouvoir demander un code. À traiter avec les invitations de groupe.
 - La suppression du compte n'est pas proposée dans l'application : elle demanderait une fonction
-  SQL. En attendant, un compte se supprime depuis le tableau de bord.
+  SQL (#232, en Backlog). En attendant, un compte se supprime depuis le tableau de bord.
 - La frontière lit dans l'adresse le résultat d'un lien avant que le client ne la traite et ne
   l'efface. Tout autre usage du client (la synchronisation) vient donc après le premier appel de
   `getAuthService`.
