@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="fr">
+  <body style="font-family: system-ui, sans-serif; line-height: 1.5; color: #1a1a1a">
+    <h1 style="font-size: 20px">Connexion à D&amp;D Perso</h1>
+    <p>Voici votre code de connexion, à saisir dans l'application&nbsp;:</p>
+    <p style="font-size: 32px; font-weight: bold; letter-spacing: 6px; margin: 16px 0">
+      {{ .Token }}
+    </p>
+    <p>
+      Vous pouvez aussi ouvrir ce lien&nbsp;: il vous connecte dans le navigateur où il s'ouvre.
+      Dans l'application installée sur votre écran d'accueil, saisissez plutôt le code.
+    </p>
+    <p><a href="{{ .ConfirmationURL }}">Me connecter à D&amp;D Perso</a></p>
+    <p>Si le lien ne s'ouvre pas, copiez cette adresse dans votre navigateur&nbsp;:</p>
+    <p style="word-break: break-all">{{ .ConfirmationURL }}</p>
+    <p>Le code et le lien ne servent qu'une fois et expirent au bout d'une heure.</p>
+    <p>
+      Vous n'avez rien demandé&nbsp;? Ignorez cet e-mail&nbsp;: personne ne peut se connecter à
+      votre compte sans ce code ou ce lien.
+    </p>
+  </body>
+</html>

@@ -37,3 +37,25 @@ port = 54337
 
 [edge_runtime]
 inspector_port = 8093
+
+# Connexion (docs/adr/0077) : un e-mail qui porte un code à 6 chiffres et un lien. Réglée comme le
+# projet hébergé, sauf les adresses, qui sont celles du serveur de développement. Les réglages
+# hébergés se font à la main dans le tableau de bord, jamais par `config push`.
+[auth]
+site_url = "http://localhost:3000"
+# Le lien ramène sur /account ; le motif couvre aussi les pages futures.
+additional_redirect_urls = ["http://localhost:3000/**", "http://127.0.0.1:3000/**"]
+# Les comptes se créent depuis le tableau de bord, jamais par l'application ni par l'API publique.
+enable_signup = false
+
+[auth.email]
+otp_length = 6
+otp_expiry = 3600
+# Délai entre deux e-mails pour une même adresse : celui du projet hébergé avec son expéditeur.
+max_frequency = "60s"
+
+# Modèles en français, à recopier dans le tableau de bord du projet hébergé (Authentication ›
+# Emails › Templates). `{{ .Token }}` est le code, `{{ .ConfirmationURL }}` le lien.
+[auth.email.template.magic_link]
+subject = "Votre code de connexion à D&D Perso"
+content_path = "./supabase/templates/magic-link.html"

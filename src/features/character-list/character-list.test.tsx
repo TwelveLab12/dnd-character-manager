@@ -60,7 +60,22 @@ describe("CharacterList", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     window.history.replaceState(null, "", "/");
+  });
+
+  it("ne mène au compte que si le build connaît un projet Supabase (ADR 0077)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "");
+    const { unmount } = renderCharacterList();
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("link", { name: "Compte" })).not.toBeInTheDocument();
+    unmount();
+
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54331");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test");
+    renderCharacterList();
+    expect(await screen.findByRole("link", { name: "Compte" })).toHaveAttribute("href", "/account");
   });
 
   it("loads the demo characters from the empty state", async () => {

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type ElementHandle, type Page } from "@playwright/test";
-import { ROUTES } from "./routes";
+import { ROUTES, SUPABASE_ROUTES } from "./routes";
 
 // WCAG 2.0 → 2.2, levels A and AA (RGAA 4.1.2 is built on WCAG 2.1 AA), plus axe's best
 // practices (landmarks, heading order, page h1, skip link…), which map to RGAA 9 and 12.
@@ -19,6 +19,18 @@ const FOCUS_MARGIN = 8;
 const SCRIPT_FOCUS_TIMEOUT = 10_000;
 // Tagged so CI can run these specs in a separate, non-blocking job (kit var a11yGate=advisory).
 const A11Y = { tag: "@a11y" };
+// Pages that need a Supabase project in the build: also tagged @supabase, so that the CI
+// `supabase` job, which builds against the local database, audits them. Skipped elsewhere.
+const SUPABASE_A11Y = { tag: ["@a11y", "@supabase"] };
+// With Supabase, the home page also changes: it gains a link to /account. Audited again there.
+const AUDITED = [
+  ...ROUTES.map((route) => ({ route, details: A11Y, needsSupabase: false })),
+  ...["/", ...SUPABASE_ROUTES].map((route) => ({
+    route,
+    details: SUPABASE_A11Y,
+    needsSupabase: true,
+  })),
+];
 
 type Box = { x: number; y: number; width: number; height: number };
 type Radius = { x: number; y: number };
@@ -241,8 +253,13 @@ async function scriptFocus(page: Page) {
   }
 }
 
-for (const route of ROUTES) {
-  test.describe(`a11y ${route}`, A11Y, () => {
+for (const { route, details, needsSupabase } of AUDITED) {
+  test.describe(`a11y ${route}${needsSupabase ? " (Supabase)" : ""}`, details, () => {
+    test.skip(
+      needsSupabase && !process.env.NEXT_PUBLIC_SUPABASE_URL,
+      "NEXT_PUBLIC_SUPABASE_URL is not set: this page does not exist in this build",
+    );
+
     test("no WCAG 2.2 AA violation (axe)", async ({ page }) => {
       await open(page, route);
       expect(await wcagViolations(page)).toEqual([]);
@@ -333,14 +350,27 @@ for (const route of ROUTES) {
   });
 }
 
-test("page titles are unique (RGAA 8.6)", A11Y, async ({ page }) => {
+async function expectUniqueTitles(page: Page, routes: string[]) {
   const titles: string[] = [];
-  for (const route of ROUTES) {
+  for (const route of routes) {
     await page.goto(route);
     titles.push(await page.title());
   }
   expect(new Set(titles).size, titles.join(" / ")).toBe(titles.length);
+}
+
+test("page titles are unique (RGAA 8.6)", A11Y, async ({ page }) => {
+  await expectUniqueTitles(page, ROUTES);
 });
+
+test(
+  "page titles are unique, Supabase pages included (RGAA 8.6)",
+  SUPABASE_A11Y,
+  async ({ page }) => {
+    test.skip(!process.env.NEXT_PUBLIC_SUPABASE_URL, "NEXT_PUBLIC_SUPABASE_URL is not set");
+    await expectUniqueTitles(page, [...ROUTES, ...SUPABASE_ROUTES]);
+  },
+);
 
 // The 404 is a page template too, and the one nobody looks at.
 test("404 page has no WCAG 2.2 AA violation (axe)", A11Y, async ({ page }) => {
