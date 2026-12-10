@@ -1,4 +1,10 @@
 import type { NextConfig } from "next";
+import { getPublicSupabaseConfig } from "./src/lib/supabase/public-env";
+
+// Une configuration Supabase incomplète (une seule des deux variables, URL invalide) arrête le
+// build, `next dev` et `next start` : sinon l'application partirait sans compte, en silence.
+// Aucune des deux reste valide : l'application est alors entièrement locale (docs/adr/0077).
+getPublicSupabaseConfig();
 
 const nextConfig: NextConfig = {
   env: {
