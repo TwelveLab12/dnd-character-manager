@@ -122,13 +122,41 @@ describe("AccountPage", () => {
     expect(field).toHaveFocus();
   });
 
-  it("garde l'adresse saisie quand le réseau manque", async () => {
+  it("garde l'adresse quand le réseau manque, sans marquer le champ comme invalide", async () => {
     const { auth, user } = await renderSignedOut();
     auth.failNext("requestCode", new AuthError("offline", "net"));
     await user.type(screen.getByLabelText("Adresse e-mail"), EMAIL);
     await user.click(screen.getByRole("button", { name: "Recevoir un code" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Pas de connexion à Internet");
-    expect(screen.getByLabelText("Adresse e-mail")).toHaveValue(EMAIL);
+    const field = screen.getByLabelText("Adresse e-mail");
+    expect(field).toHaveValue(EMAIL);
+    expect(field).not.toHaveAttribute("aria-invalid");
+    expect(field).not.toHaveAccessibleDescription();
+  });
+
+  it("annonce de nouveau la même erreur à chaque envoi", async () => {
+    const { user } = await renderSignedOut();
+    await user.click(screen.getByRole("button", { name: "Recevoir un code" }));
+    const first = screen.getByRole("alert");
+    await user.keyboard("{Enter}");
+    const second = screen.getByRole("alert");
+    expect(second).toHaveTextContent("Saisissez votre adresse e-mail.");
+    expect(second).not.toBe(first);
+  });
+
+  it("annonce l'attente pendant l'envoi du code", async () => {
+    const { auth, user } = await renderSignedOut();
+    const release = auth.hold("requestCode");
+    await user.type(screen.getByLabelText("Adresse e-mail"), EMAIL);
+    await user.click(screen.getByRole("button", { name: "Recevoir un code" }));
+    expect(screen.getByText("Envoi du code…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Recevoir un code" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    release();
+    await screen.findByLabelText("Code à 6 chiffres");
+    expect(screen.queryByText("Envoi du code…")).not.toBeInTheDocument();
   });
 
   it("dit que le compte n'existe pas quand le build ne connaît aucun projet", async () => {

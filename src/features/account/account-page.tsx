@@ -33,7 +33,7 @@ function SignedIn({ auth, session }: { auth: AuthService; session: AuthSession }
     <div className="grid gap-4">
       <p>
         Vous êtes connecté avec l&rsquo;adresse{" "}
-        <strong className="font-semibold">{session.user.email ?? "inconnue"}</strong>.
+        <strong className="font-semibold wrap-anywhere">{session.user.email ?? "inconnue"}</strong>.
       </p>
       <Button
         type="button"

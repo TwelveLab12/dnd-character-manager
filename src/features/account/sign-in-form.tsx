@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { AuthService, LinkResult } from "@/lib/auth";
-import { authErrorMessage } from "./auth-error-message";
+import { authErrorMessage, isInputError } from "./auth-error-message";
 import { CODE_LENGTH, validateCode, validateEmail } from "./validation";
 
 const LINK_MESSAGES: Record<LinkResult, string> = {
@@ -15,7 +15,29 @@ const LINK_MESSAGES: Record<LinkResult, string> = {
 };
 
 type Step = "email" | "code";
-type Pending = "request" | "resend" | "verify" | null;
+type Pending = "request" | "resend" | "verify";
+
+/** Ce que la région de statut annonce pendant une attente (WCAG 4.1.3). */
+const BUSY: Record<Pending, string> = {
+  request: "Envoi du code…",
+  resend: "Envoi d'un nouveau code…",
+  verify: "Vérification du code…",
+};
+
+/**
+ * Une erreur à afficher. `input` : la saisie est en cause, le champ est marqué invalide et relié au
+ * message ; sinon (réseau, limite d'envoi), le message s'affiche à part. `key` change à chaque
+ * échec, pour que la même erreur soit annoncée de nouveau (RGAA 11.10, WCAG 3.3.1).
+ */
+interface ShownError {
+  message: string;
+  input: boolean;
+  key: number;
+}
+
+// Un bouton en attente reste focalisable (`aria-disabled` plutôt que `disabled`, qui ferait perdre
+// le focus) mais se voit inactif.
+const WAITING = "aria-disabled:cursor-not-allowed aria-disabled:opacity-60";
 
 function PendingIcon({ visible }: { visible: boolean }) {
   return visible ? <Loader2 aria-hidden className="motion-safe:animate-spin" /> : null;
@@ -40,8 +62,8 @@ export function SignInForm({ auth }: { auth: AuthService }) {
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState("");
   const [code, setCode] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState<Pending>(null);
+  const [error, setError] = useState<ShownError | null>(null);
+  const [pending, setPending] = useState<Pending | null>(null);
   const [resent, setResent] = useState(false);
   const [linkResult, setLinkResult] = useState(() => auth.linkResult());
 
@@ -54,6 +76,14 @@ export function SignInForm({ auth }: { auth: AuthService }) {
     if (!changedStep.current) return;
     (step === "code" ? codeRef : emailRef).current?.focus();
   }, [step]);
+
+  function showError(message: string, input: boolean) {
+    setError((current) => ({ message, input, key: (current?.key ?? 0) + 1 }));
+  }
+
+  function showFailure(cause: unknown) {
+    showError(authErrorMessage(cause), isInputError(cause));
+  }
 
   function goTo(next: Step) {
     changedStep.current = true;
@@ -75,7 +105,7 @@ export function SignInForm({ auth }: { auth: AuthService }) {
       await auth.requestCode(address);
       return true;
     } catch (cause) {
-      setError(authErrorMessage(cause));
+      showFailure(cause);
       return false;
     } finally {
       setPending(null);
@@ -88,7 +118,7 @@ export function SignInForm({ auth }: { auth: AuthService }) {
     forgetLinkResult();
     const result = validateEmail(email);
     if (!result.ok) {
-      setError(result.message);
+      showError(result.message, true);
       emailRef.current?.focus();
       return;
     }
@@ -113,7 +143,7 @@ export function SignInForm({ auth }: { auth: AuthService }) {
     if (pending) return;
     const result = validateCode(code);
     if (!result.ok) {
-      setError(result.message);
+      showError(result.message, true);
       codeRef.current?.focus();
       return;
     }
@@ -124,100 +154,133 @@ export function SignInForm({ auth }: { auth: AuthService }) {
       // La session arrive par onChange : la page passe alors à l'état connecté.
       await auth.verifyCode(sentTo, result.value);
     } catch (cause) {
-      setError(authErrorMessage(cause));
+      showFailure(cause);
       codeRef.current?.focus();
     } finally {
       setPending(null);
     }
   }
 
-  const errorMessage = error ? (
-    <p id={errorId} role="alert" className="text-sm text-destructive">
-      {error}
+  const inputError = error?.input ? error : null;
+  const otherError = error && !error.input ? error : null;
+  const inputErrorMessage = inputError ? (
+    <p key={inputError.key} id={errorId} role="alert" className="text-sm text-destructive">
+      {inputError.message}
     </p>
   ) : null;
+  const otherErrorMessage = otherError ? (
+    <p key={otherError.key} role="alert" className="text-sm text-destructive">
+      {otherError.message}
+    </p>
+  ) : null;
+  // Rendue hors des étapes : la région existe déjà quand l'attente commence.
+  const busyStatus = (
+    <p role="status" className="sr-only">
+      {pending ? BUSY[pending] : ""}
+    </p>
+  );
 
   if (step === "email") {
     return (
-      <form onSubmit={onRequest} noValidate className="grid gap-4">
-        {linkResult && (
-          <p role="alert" className="text-sm text-destructive">
-            {LINK_MESSAGES[linkResult]}
-          </p>
-        )}
-        <div className="grid gap-2">
-          <Label htmlFor={emailId}>Adresse e-mail</Label>
-          <Input
-            ref={emailRef}
-            id={emailId}
-            type="email"
-            name="email"
-            autoComplete="email"
-            autoCapitalize="none"
-            spellCheck={false}
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? errorId : undefined}
-            className="h-10 max-w-sm"
-          />
-          {errorMessage}
-        </div>
-        <Button type="submit" size="lg" className="w-fit" aria-disabled={pending !== null}>
-          <PendingIcon visible={pending === "request"} />
-          {pending !== "request" && <Mail aria-hidden />}
-          Recevoir un code
-        </Button>
-      </form>
+      <>
+        <form onSubmit={onRequest} noValidate className="grid gap-4">
+          {linkResult && (
+            <p role="alert" className="text-sm text-destructive">
+              {LINK_MESSAGES[linkResult]}
+            </p>
+          )}
+          <div className="grid gap-2">
+            <Label htmlFor={emailId}>Adresse e-mail</Label>
+            <Input
+              ref={emailRef}
+              id={emailId}
+              type="email"
+              name="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              aria-invalid={inputError ? true : undefined}
+              aria-describedby={inputError ? errorId : undefined}
+              className="h-10 max-w-sm"
+            />
+            {inputErrorMessage}
+          </div>
+          {otherErrorMessage}
+          <Button
+            type="submit"
+            size="lg"
+            className={`w-fit ${WAITING}`}
+            aria-disabled={pending !== null}
+          >
+            <PendingIcon visible={pending === "request"} />
+            {pending !== "request" && <Mail aria-hidden />}
+            Recevoir un code
+          </Button>
+        </form>
+        {busyStatus}
+      </>
     );
   }
 
   return (
-    <form onSubmit={onVerify} noValidate className="grid gap-4">
-      <p id={sentId} role="status" className="text-sm text-muted-foreground">
-        Si un compte existe pour <strong className="text-foreground">{sentTo}</strong>, un e-mail
-        vient de partir avec un code à {CODE_LENGTH} chiffres et un lien de connexion. Pensez à
-        regarder dans les courriers indésirables.
-      </p>
-      <div className="grid gap-2">
-        <Label htmlFor={codeId}>Code à {CODE_LENGTH} chiffres</Label>
-        <Input
-          ref={codeRef}
-          id={codeId}
-          name="code"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          required
-          value={code}
-          onChange={(event) => setCode(event.target.value)}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${errorId} ${sentId}` : sentId}
-          className="h-10 max-w-40 font-mono text-lg tracking-widest"
-        />
-        {errorMessage}
-      </div>
-      <Button type="submit" size="lg" className="w-fit" aria-disabled={pending !== null}>
-        <PendingIcon visible={pending === "verify"} />
-        Me connecter
-      </Button>
-      <div className="flex flex-wrap gap-2">
+    <>
+      <form onSubmit={onVerify} noValidate className="grid gap-4">
+        <p id={sentId} role="status" className="text-sm text-muted-foreground">
+          Si un compte existe pour{" "}
+          <strong className="wrap-anywhere text-foreground">{sentTo}</strong>, un e-mail vient de
+          partir avec un code à {CODE_LENGTH} chiffres et un lien de connexion. Pensez à regarder
+          dans les courriers indésirables.
+        </p>
+        <div className="grid gap-2">
+          <Label htmlFor={codeId}>Code à {CODE_LENGTH} chiffres</Label>
+          <Input
+            ref={codeRef}
+            id={codeId}
+            name="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            required
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+            aria-invalid={inputError ? true : undefined}
+            aria-describedby={inputError ? `${errorId} ${sentId}` : sentId}
+            className="h-10 max-w-40 font-mono text-lg tracking-widest"
+          />
+          {inputErrorMessage}
+        </div>
+        {otherErrorMessage}
         <Button
-          type="button"
-          variant="outline"
-          onClick={() => void onResend()}
+          type="submit"
+          size="lg"
+          className={`w-fit ${WAITING}`}
           aria-disabled={pending !== null}
         >
-          <PendingIcon visible={pending === "resend"} />
-          Renvoyer un code
+          <PendingIcon visible={pending === "verify"} />
+          Me connecter
         </Button>
-        <Button type="button" variant="ghost" onClick={() => goTo("email")}>
-          Changer d&rsquo;adresse
-        </Button>
-      </div>
-      <p role="status" className="text-sm text-muted-foreground">
-        {resent ? "Un nouveau code est parti. Seul le dernier code reçu fonctionne." : ""}
-      </p>
-    </form>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className={WAITING}
+            onClick={() => void onResend()}
+            aria-disabled={pending !== null}
+          >
+            <PendingIcon visible={pending === "resend"} />
+            Renvoyer un code
+          </Button>
+          <Button type="button" variant="ghost" onClick={() => goTo("email")}>
+            Changer d&rsquo;adresse
+          </Button>
+        </div>
+        <p role="status" className="text-sm text-muted-foreground">
+          {resent ? "Un nouveau code est parti. Seul le dernier code reçu fonctionne." : ""}
+        </p>
+      </form>
+      {busyStatus}
+    </>
   );
 }

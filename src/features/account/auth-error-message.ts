@@ -4,6 +4,16 @@ function seconds(count: number): string {
   return count > 1 ? `${count} secondes` : "1 seconde";
 }
 
+/**
+ * Vrai quand c'est la saisie qui est en cause (adresse ou code refusé) : le champ est alors marqué
+ * invalide. Un échec du réseau ou du service n'en dit rien (RGAA 11.10, WCAG 3.3.1).
+ */
+export function isInputError(error: unknown): boolean {
+  return (
+    error instanceof AuthError && (error.code === "invalid-email" || error.code === "invalid-code")
+  );
+}
+
 /** Ce que l'écran dit d'un échec de connexion, en clair, avec ce qu'il reste à faire. */
 export function authErrorMessage(error: unknown): string {
   const code = error instanceof AuthError ? error.code : "unknown";

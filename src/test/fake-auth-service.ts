@@ -20,6 +20,7 @@ export class FakeAuthService implements AuthService {
   private readonly accounts: Set<string>;
   private readonly listeners = new Set<(session: AuthSession | null) => void>();
   private readonly failures = new Map<Method, AuthError>();
+  private readonly holds = new Map<Method, Promise<void>>();
   private pendingLinkResult: LinkResult | null;
 
   constructor(
@@ -37,6 +38,25 @@ export class FakeAuthService implements AuthService {
   /** La prochaine fois que `method` est appelée, elle échoue avec `error`. */
   failNext(method: Method, error: AuthError): void {
     this.failures.set(method, error);
+  }
+
+  /** Le prochain appel de `method` attend `release()` : pour observer l'état d'attente. */
+  hold(method: Method): () => void {
+    let release = () => {};
+    this.holds.set(
+      method,
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
+    return () => release();
+  }
+
+  private async waitIfHeld(method: Method): Promise<void> {
+    const held = this.holds.get(method);
+    if (!held) return;
+    this.holds.delete(method);
+    await held;
   }
 
   private takeFailure(method: Method): void {
@@ -62,11 +82,13 @@ export class FakeAuthService implements AuthService {
   }
 
   async requestCode(email: string): Promise<void> {
+    await this.waitIfHeld("requestCode");
     this.takeFailure("requestCode");
     this.requests.push(email);
   }
 
   async verifyCode(email: string, code: string): Promise<void> {
+    await this.waitIfHeld("verifyCode");
     this.takeFailure("verifyCode");
     if (!this.accounts.has(email) || code !== FakeAuthService.VALID_CODE) {
       throw new AuthError("invalid-code", "Token has expired or is invalid");
