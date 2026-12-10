@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type ElementHandle, type Page } from "@playwright/test";
-import { ROUTES } from "./routes";
+import { ROUTES, SUPABASE_ROUTES } from "./routes";
 
 // WCAG 2.0 → 2.2, levels A and AA (RGAA 4.1.2 is built on WCAG 2.1 AA), plus axe's best
 // practices (landmarks, heading order, page h1, skip link…), which map to RGAA 9 and 12.
@@ -19,6 +19,13 @@ const FOCUS_MARGIN = 8;
 const SCRIPT_FOCUS_TIMEOUT = 10_000;
 // Tagged so CI can run these specs in a separate, non-blocking job (kit var a11yGate=advisory).
 const A11Y = { tag: "@a11y" };
+// Pages that need a Supabase project in the build: also tagged @supabase, so that the CI
+// `supabase` job, which builds against the local database, audits them. Skipped elsewhere.
+const SUPABASE_A11Y = { tag: ["@a11y", "@supabase"] };
+const AUDITED = [
+  ...ROUTES.map((route) => ({ route, details: A11Y, needsSupabase: false })),
+  ...SUPABASE_ROUTES.map((route) => ({ route, details: SUPABASE_A11Y, needsSupabase: true })),
+];
 
 type Box = { x: number; y: number; width: number; height: number };
 type Radius = { x: number; y: number };
@@ -241,8 +248,13 @@ async function scriptFocus(page: Page) {
   }
 }
 
-for (const route of ROUTES) {
-  test.describe(`a11y ${route}`, A11Y, () => {
+for (const { route, details, needsSupabase } of AUDITED) {
+  test.describe(`a11y ${route}`, details, () => {
+    test.skip(
+      needsSupabase && !process.env.NEXT_PUBLIC_SUPABASE_URL,
+      "NEXT_PUBLIC_SUPABASE_URL is not set: this page does not exist in this build",
+    );
+
     test("no WCAG 2.2 AA violation (axe)", async ({ page }) => {
       await open(page, route);
       expect(await wcagViolations(page)).toEqual([]);
