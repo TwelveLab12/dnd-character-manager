@@ -1,3 +1,4 @@
+import { TriangleAlert } from "lucide-react";
 import type { ImportRow } from "@/import-export/preview-import";
 
 const STATUS_LABELS: Record<ImportRow<unknown>["status"], string> = {
@@ -28,6 +29,13 @@ export function ImportRowsTable<T>({ rows }: { rows: ImportRow<T>[] }) {
                 >
                   {STATUS_LABELS[row.status]}
                 </span>
+                {row.older && (
+                  // Le texte porte l'avertissement ; l'icône n'est qu'un repère (RGAA 3.1).
+                  <p className="mt-1 flex items-start gap-1 text-xs text-foreground">
+                    <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
+                    Plus ancienne que la version de cet appareil, qu&rsquo;elle remplacera.
+                  </p>
+                )}
                 {row.errors && (
                   <ul className="mt-1 list-disc pl-4 text-xs text-destructive">
                     {row.errors.map((message, messageIndex) => (

@@ -15,6 +15,22 @@ describe("previewCharacterImport", () => {
     expect(row?.entity?.level).toBe(5);
   });
 
+  it("flags an update older than the character on this device (docs/adr/0075, rule d)", () => {
+    const existing = makeTestCharacter({ id: "elara", updatedAt: "2026-12-11T00:00:00.000Z" });
+    const [older] = previewCharacterImport(
+      [{ ...existing, level: 5, updatedAt: "2026-12-01T00:00:00.000Z" }],
+      [existing],
+    );
+    expect(older).toMatchObject({ status: "update", older: true });
+
+    const [newer] = previewCharacterImport(
+      [{ ...existing, level: 5, updatedAt: "2026-12-12T00:00:00.000Z" }],
+      [existing],
+    );
+    expect(newer?.status).toBe("update");
+    expect(newer?.older).toBeUndefined();
+  });
+
   it("generates a random id when absent, never colliding two same-named characters", () => {
     const [rowA] = previewCharacterImport([makeTestCharacter({ name: "Elara" })], []);
     const { id: _idA, ...withoutIdA } = rowA?.entity ?? makeTestCharacter();
@@ -35,12 +51,13 @@ describe("previewCharacterImport", () => {
     expect(invalidRow?.errors?.[0]).toMatch(/level/);
   });
 
-  it("still imports a legacy character with a stored armorClass, dropping the key", () => {
+  it("still imports a legacy character with a stored armorClass, keeping the unknown key", () => {
+    // Champs inconnus gardés (docs/adr/0075, règle c) : la CA reste calculée, la clé est ignorée.
     const legacy = { ...makeTestCharacter({ id: "elara" }), armorClass: 17 };
     const [row] = previewCharacterImport([legacy], []);
 
     expect(row?.status).toBe("new");
-    expect(row?.entity).not.toHaveProperty("armorClass");
+    expect(row?.entity).toHaveProperty("armorClass", 17);
   });
 
   it("imports equipped armor and armor class effects", () => {
@@ -72,7 +89,7 @@ describe("previewCharacterImport", () => {
     expect(row?.entity?.armorClassEffects?.[0]?.trigger.type).toBe("concentration");
   });
 
-  it("still imports a legacy character with stored attack bonuses, dropping the keys", () => {
+  it("still imports a legacy character with stored attack bonuses, keeping the unknown keys", () => {
     const legacy = {
       ...makeTestCharacter({ id: "elara" }),
       meleeAttackBonus: 5,
@@ -81,8 +98,7 @@ describe("previewCharacterImport", () => {
     const [row] = previewCharacterImport([legacy], []);
 
     expect(row?.status).toBe("new");
-    expect(row?.entity).not.toHaveProperty("meleeAttackBonus");
-    expect(row?.entity).not.toHaveProperty("rangedAttackBonus");
+    expect(row?.entity).toMatchObject({ meleeAttackBonus: 5, rangedAttackBonus: 3 });
   });
 
   it("imports weapons", () => {

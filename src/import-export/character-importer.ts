@@ -1,4 +1,5 @@
 import type { Character } from "@/domain/character";
+import { compareUpdatedAt } from "@/domain/document-clock";
 import { generateId } from "@/domain/id";
 import { characterSchema } from "./schemas/character-schema";
 import { parseImportEntries } from "./parse-import-entries";
@@ -29,6 +30,7 @@ export function previewCharacterImport(
     schema: characterSchema,
     existing: existingCharacters,
     fillDefaults: fillDefaultCharacterId,
+    isOlder: (incoming, current) => compareUpdatedAt(incoming.updatedAt, current.updatedAt) < 0,
   });
 }
 

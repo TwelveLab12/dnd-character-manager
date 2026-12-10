@@ -10,6 +10,11 @@ export interface ImportRow<T> {
   label: string;
   entity?: T;
   errors?: string[];
+  /**
+   * Pour une mise à jour : la version importée est plus ancienne que celle de l'appareil, qu'elle
+   * remplacera quand même (docs/adr/0075, règle d). L'aperçu le signale.
+   */
+  older?: boolean;
 }
 
 function defaultLabelFor(raw: unknown): string {
@@ -26,6 +31,8 @@ interface PreviewImportOptions<T extends { id: string }> {
    * fillDefaultCharacterId. */
   fillDefaults?: (raw: unknown) => unknown;
   labelFor?: (raw: unknown) => string;
+  /** Vrai quand la version importée est plus ancienne que celle déjà stockée (`older`). */
+  isOlder?: (incoming: T, existing: T) => boolean;
 }
 
 /**
@@ -35,7 +42,7 @@ interface PreviewImportOptions<T extends { id: string }> {
  */
 export function previewImport<T extends { id: string }>(
   rawEntries: unknown[],
-  { schema, existing, fillDefaults, labelFor = defaultLabelFor }: PreviewImportOptions<T>,
+  { schema, existing, fillDefaults, labelFor = defaultLabelFor, isOlder }: PreviewImportOptions<T>,
 ): ImportRow<T>[] {
   const existingById = new Map(existing.map((entity) => [entity.id, entity]));
 
@@ -53,6 +60,11 @@ export function previewImport<T extends { id: string }>(
     if (!existingEntity) {
       return { status: "new", label, entity };
     }
-    return { status: deepEqual(existingEntity, entity) ? "identical" : "update", label, entity };
+    if (deepEqual(existingEntity, entity)) {
+      return { status: "identical", label, entity };
+    }
+    return isOlder?.(entity, existingEntity)
+      ? { status: "update", label, entity, older: true }
+      : { status: "update", label, entity };
   });
 }
