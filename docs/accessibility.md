@@ -20,7 +20,10 @@ cibles, saisie redondante…) sont suivies par la checklist de `.claude/kit/a11y
 | axe-core + Playwright (`e2e/a11y.spec.ts`)                 | `test:e2e`, CI                   | WCAG 2.2 AA et bonnes pratiques sur le rendu, reflow 320 px, focus visible (arrêts de tabulation, cible focalisée par script), titres, `lang`, 404 | le texte des SVG, le lecteur d'écran, la pertinence des textes, les pages derrière une connexion |
 
 Pages couvertes par les tests e2e : celles de `e2e/routes.ts` (`/`, `/spells`, `/changelog`,
-`/offline`), plus la 404. Pas encore couvertes : la fiche et l'édition de personnage
+`/offline`), plus la 404. Celles qui n'existent qu'avec un projet Supabase dans le build
+(`SUPABASE_ROUTES` : `/account`), et l'accueil avec son lien « Compte », sont auditées par le job
+`supabase`, sur la base locale ; l'étape du code de `/account` y a aussi son audit axe
+(`e2e/account.spec.ts`). Pas encore couvertes : la fiche et l'édition de personnage
 (`/characters/[id]`, `/characters/[id]/edit`), qui n'affichent un personnage que s'il existe dans le
 `localStorage` du navigateur de test, voir
 [#182](https://github.com/TwelveLab12/dnd-character-manager/issues/182). En attendant, le bloc
@@ -113,6 +116,9 @@ Chaque défaut trouvé à la main devient une issue (type + label `accessibility
 qu'elle est ouverte. Relevés par la revue `a11y-reviewer` de
 [#181](https://github.com/TwelveLab12/dnd-character-manager/issues/181) :
 
+- [#235](https://github.com/TwelveLab12/dnd-character-manager/issues/235) — champs de saisie : la
+  bordure `--input` translucide contraste à environ 1,5:1 sur le fond, sous les 3:1 attendus (WCAG
+  1.4.11, RGAA 3.3). Relevé par la revue `a11y-reviewer` de #234.
 - [#183](https://github.com/TwelveLab12/dnd-character-manager/issues/183) — indicateur de focus des
   pages de personnage (RGAA 10.7, WCAG 2.4.7 et 1.4.11) : les halos translucides sont remplacés par
   l'anneau global, et une mesure manuelle de tous les arrêts de tabulation de la démo ne trouve plus
