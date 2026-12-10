@@ -149,6 +149,13 @@ Relevés par la revue `a11y-reviewer` de
 - [#207](https://github.com/TwelveLab12/dnd-character-manager/issues/207) — indicateur de focus
   invisible en contraste forcé : bouton shadcn de base, cartes de sort (RGAA 10.7, WCAG 2.4.7).
 
+Relevé par la revue `a11y-reviewer` de
+[la PR #239](https://github.com/TwelveLab12/dnd-character-manager/pull/239) :
+
+- [#240](https://github.com/TwelveLab12/dnd-character-manager/issues/240) — aperçu d'import : zone
+  défilante inatteignable au clavier, tableau sans en-têtes ni titre, récapitulatif d'après import
+  non annoncé (RGAA 5.4, 7.3 et 7.5 ; WCAG 1.3.1, 2.1.1 et 4.1.3).
+
 ## Tenir ce document à jour
 
 - Remplir la colonne « Sur ce projet » au premier audit (`/claude-kit:a11y-audit`), puis à chaque
