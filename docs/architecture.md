@@ -31,6 +31,10 @@ changé en route, et un index de tous les ADR par thème.
    Seul `src/lib/auth/` touche `supabase.auth`. On se connecte par un code reçu par e-mail ;
    l'application ne crée jamais de compte. Sans projet Supabase dans le build, le compte n'existe
    pas. [0077](adr/0077-email-code-sign-in-dashboard-accounts.md)
+   Une suppression est logique (`deletedAt`), jamais déduite d'une absence. Une modification locale
+   se date par `nextUpdatedAt`, toujours après la version qu'elle modifie ; une version reçue
+   s'écrit telle quelle. Les schémas des documents synchronisés gardent les champs inconnus
+   (`looseObject`). [0078](adr/0078-character-sync-engine.md)
 
 ### Moteur de règles
 
@@ -128,6 +132,7 @@ encore.
 - [0075](adr/0075-optional-account-local-first-sync.md) — Compte facultatif et synchronisation local d'abord avec Supabase
 - [0076](adr/0076-personal-documents-and-group-data.md) — Modèle de données : documents personnels et données de groupe
 - [0077](adr/0077-email-code-sign-in-dashboard-accounts.md) — Connexion par code et lien envoyés par e-mail, comptes créés depuis le tableau de bord
+- [0078](adr/0078-character-sync-engine.md) — Moteur de synchronisation : horloge croissante, envoi ignoré relu, import qui restaure
 
 ### Hors ligne et installation
 
