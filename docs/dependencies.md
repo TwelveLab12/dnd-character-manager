@@ -27,6 +27,12 @@ d'ajouter ou d'évaluer une nouvelle dépendance, et à tenir à jour dans la m�
   ([ADR 0004](adr/0004-json-import-export-open5e-schema.md)).
 - **zustand** — état réactif au-dessus des repositories
   ([ADR 0003](adr/0003-zustand-stores-over-repositories.md)).
+- **@supabase/supabase-js** — client Supabase du navigateur : authentification (session gardée
+  dans le stockage du navigateur, mode `implicit`) et, plus tard, synchronisation des documents
+  ([ADR 0075](adr/0075-optional-account-local-first-sync.md),
+  [ADR 0077](adr/0077-email-code-sign-in-dashboard-accounts.md)). Un seul client,
+  `src/lib/supabase/client.ts`, qui vaut `null` sans configuration ; seul `src/lib/auth/` touche
+  `supabase.auth`. Pas de `@supabase/ssr` : aucune donnée ne passe par le serveur Next.js.
 
 ## `devDependencies`
 
