@@ -12,7 +12,7 @@ describe("ImportRowsTable", () => {
         ]}
       />,
     );
-    const warnings = screen.getAllByText(/plus ancienne que la version de cet appareil/i);
+    const warnings = screen.getAllByText(/version plus ancienne que celle de cet appareil/i);
     expect(warnings).toHaveLength(1);
     expect(warnings[0]?.closest("tr")).toHaveTextContent("Yomi");
   });
