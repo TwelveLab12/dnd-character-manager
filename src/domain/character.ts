@@ -179,5 +179,11 @@ export interface Character {
   /** Journal de l'aventurier : notes de partie par session — voir src/domain/journal.ts. */
   journal?: JournalSession[];
   createdAt: string;
+  /** Date de la dernière modification : départage deux versions d'une fiche (docs/adr/0075). Se
+   * calcule par `nextUpdatedAt` (src/domain/document-clock.ts), jamais par l'heure seule. */
   updatedAt: string;
+  /** Suppression logique (docs/adr/0075, règle a) : la fiche reste stockée pour que les autres
+   * appareils apprennent sa suppression. Absent = non supprimée, sans migration. Les repositories
+   * ne la montrent plus. */
+  deletedAt?: string;
 }
