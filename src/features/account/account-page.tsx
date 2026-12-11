@@ -7,15 +7,29 @@ import { PageTitle } from "@/components/ui/page-title";
 import { SectionTitle } from "@/components/ui/section-title";
 import type { AuthService, AuthUser } from "@/lib/auth";
 import type { AccountState } from "@/lib/sync/account-sync";
+import type { SyncResult } from "@/lib/sync/sync";
+import type { SyncState } from "@/lib/sync/sync-controller";
 import { useAccountSync } from "@/repositories/repository-provider";
 import { BackLink } from "@/features/shared/back-link";
 import { FullscreenToggle } from "@/features/shared/fullscreen-toggle";
 import { authErrorMessage } from "./auth-error-message";
 import { ConsentPrompt } from "./consent-prompt";
 import { SignInForm } from "./sign-in-form";
+import { SyncDetails } from "./sync-details";
 import { useAuthService, useAuthSession, type SessionState } from "./use-auth-session";
 
-function SignedIn({ user, onSignOut }: { user: AuthUser; onSignOut: () => Promise<void> }) {
+function SignedIn({
+  user,
+  sync,
+  onSyncNow,
+  onSignOut,
+}: {
+  user: AuthUser;
+  /** Absente sans le module de synchronisation (build sans projet, tests de la page seule). */
+  sync?: SyncState<SyncResult>;
+  onSyncNow: () => void;
+  onSignOut: () => Promise<void>;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -38,6 +52,7 @@ function SignedIn({ user, onSignOut }: { user: AuthUser; onSignOut: () => Promis
         Vous êtes connecté avec l&rsquo;adresse{" "}
         <strong className="font-semibold wrap-anywhere">{user.email ?? "inconnue"}</strong>.
       </p>
+      {sync && <SyncDetails sync={sync} onSyncNow={onSyncNow} />}
       <Button
         type="button"
         variant="outline"
@@ -61,7 +76,7 @@ type View =
   | { status: "loading" }
   | { status: "signed-out" }
   | Extract<AccountState, { status: "consent" }>
-  | { status: "signed-in"; user: AuthUser };
+  | { status: "signed-in"; user: AuthUser; sync?: SyncState<SyncResult> };
 
 /**
  * Ce que la page montre. Avec le module de synchronisation, son état fait foi : il sait si l'accord
@@ -79,7 +94,7 @@ function viewOf(account: AccountState, session: SessionState): View {
     case "consent":
       return account;
     case "signed-in":
-      return { status: "signed-in", user: account.user };
+      return account;
   }
 }
 
@@ -137,7 +152,12 @@ export function AccountPage({ auth: injected }: { auth?: AuthService | null }) {
             {SECTION_TITLES[view.status]}
           </SectionTitle>
           {view.status === "signed-in" ? (
-            <SignedIn user={view.user} onSignOut={signOut} />
+            <SignedIn
+              user={view.user}
+              sync={view.sync}
+              onSyncNow={account ? account.syncNow : () => {}}
+              onSignOut={signOut}
+            />
           ) : view.status === "consent" && account ? (
             <ConsentPrompt
               user={view.user}
