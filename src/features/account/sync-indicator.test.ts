@@ -87,7 +87,8 @@ describe("syncErrorMessage", () => {
 
 describe("advanceAnnouncer", () => {
   const run = (...statuses: (SyncIndicatorStatus | null)[]) =>
-    statuses.reduce(advanceAnnouncer, INITIAL_ANNOUNCER).announcement;
+    statuses.reduce((state, status) => advanceAnnouncer(state, status), INITIAL_ANNOUNCER)
+      .announcement;
 
   it("n'annonce ni la connexion, ni une passe réussie", () => {
     expect(run("syncing", "synced", "syncing", "synced")).toBeNull();
@@ -114,6 +115,29 @@ describe("advanceAnnouncer", () => {
     expect(run("syncing", "skipped")).toMatchObject({
       text: expect.stringContaining("écartés"),
     });
+  });
+
+  it("retire une annonce devenue fausse, en gardant son compte", () => {
+    // Déconnecté : l'échec n'est plus vrai.
+    expect(run("synced", "error", null)).toEqual({ text: "", urgent: true, count: 1 });
+    // Les personnages écartés sont repartis.
+    expect(run("syncing", "skipped", "syncing", "synced")).toMatchObject({ text: "", count: 1 });
+    // Le même état qui dure garde son annonce.
+    expect(run("synced", "offline", "offline")).toMatchObject({
+      text: expect.stringContaining("Hors ligne"),
+    });
+  });
+
+  it("ne renvoie pas vers la page Compte quand on y est", () => {
+    const onAccount = advanceAnnouncer(
+      advanceAnnouncer(INITIAL_ANNOUNCER, "synced", { onAccountPage: true }),
+      "error",
+      { onAccountPage: true },
+    );
+    expect(onAccount.announcement?.text).toBe("La synchronisation de vos personnages a échoué.");
+    expect(run("synced", "error")?.text).toBe(
+      "La synchronisation de vos personnages a échoué. Le détail est sur la page Compte.",
+    );
   });
 
   it("ne prend pas une reconnexion pour un rétablissement", () => {

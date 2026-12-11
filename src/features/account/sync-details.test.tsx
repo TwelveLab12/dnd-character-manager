@@ -84,6 +84,39 @@ describe("SyncDetails", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Synchronisation terminée.");
   });
 
+  it("annonce un échec répété après une passe demandée", async () => {
+    const user = userEvent.setup();
+    const failing = { status: "error" as const, error: new TypeError("Failed to fetch") };
+    const { rerender } = renderDetails(failing);
+    await user.click(screen.getByRole("button", { name: "Synchroniser maintenant" }));
+    act(() => rerender({ status: "syncing" }));
+    act(() => rerender(failing));
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "La synchronisation a échoué : le serveur ne répond pas. Nouvel essai automatique.",
+    );
+  });
+
+  it("annonce des personnages toujours écartés après une passe demandée", async () => {
+    const user = userEvent.setup();
+    const skipped = { lastResult: syncResult({ rejected: 1 }) };
+    const { rerender } = renderDetails(skipped);
+    await user.click(screen.getByRole("button", { name: "Synchroniser maintenant" }));
+    act(() => rerender({ status: "syncing" }));
+    act(() => rerender(skipped));
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Synchronisation terminée, des personnages restent écartés.",
+    );
+  });
+
+  it("laisse l'annonce générale dire un rétablissement, sans la doubler", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderDetails({ status: "error", error: new Error("boom") });
+    await user.click(screen.getByRole("button", { name: "Synchroniser maintenant" }));
+    act(() => rerender({ status: "syncing" }));
+    act(() => rerender({ status: "idle" }));
+    expect(screen.getByRole("status")).toHaveTextContent("");
+  });
+
   it("n'annonce pas de fin pour une passe qu'on n'a pas demandée", () => {
     const { rerender } = renderDetails();
     act(() => rerender({ status: "syncing" }));

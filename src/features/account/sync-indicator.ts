@@ -93,16 +93,25 @@ export const INITIAL_ANNOUNCER: AnnouncerState = {
   announcement: null,
 };
 
-const DETAILS = "Le détail est sur la page Compte.";
+export interface AnnouncerOptions {
+  /** Sur la page Compte, le détail est déjà là : l'annonce ne renvoie pas vers elle. */
+  onAccountPage?: boolean;
+}
 
-function announcementText(
+/**
+ * L'annonce d'un passage à `next` depuis le dernier état stable, ou `null` s'il n'y a rien à dire.
+ * `SyncDetails` s'en sert aussi, pour ne pas doubler une annonce générale.
+ */
+export function announcementText(
   settled: SyncIndicatorStatus | null,
   next: SyncIndicatorStatus,
+  { onAccountPage = false }: AnnouncerOptions = {},
 ): Omit<Announcement, "count"> | null {
   if (next === settled) return null;
+  const details = onAccountPage ? "" : " Le détail est sur la page Compte.";
   switch (next) {
     case "error":
-      return { text: `La synchronisation de vos personnages a échoué. ${DETAILS}`, urgent: true };
+      return { text: `La synchronisation de vos personnages a échoué.${details}`, urgent: true };
     case "offline":
       return {
         text: "Hors ligne : vos modifications restent sur cet appareil et partiront au retour du réseau.",
@@ -110,7 +119,7 @@ function announcementText(
       };
     case "skipped":
       return {
-        text: `Synchronisation faite, mais des personnages sont écartés. ${DETAILS}`,
+        text: `Synchronisation faite, mais des personnages sont écartés.${details}`,
         urgent: false,
       };
     case "synced":
@@ -124,21 +133,26 @@ function announcementText(
 
 /**
  * Ce qui s'annonce aux lecteurs d'écran, sur toutes les pages (WCAG 4.1.3) : un échec, une coupure,
- * des personnages écartés, un rétablissement. Ni chaque passe, ni la connexion.
+ * des personnages écartés, un rétablissement. Ni chaque passe, ni la connexion. Une annonce devenue
+ * fausse est retirée de sa région, où on pourrait encore la lire.
  */
 export function advanceAnnouncer(
   previous: AnnouncerState,
   status: SyncIndicatorStatus | null,
+  options: AnnouncerOptions = {},
 ): AnnouncerState {
+  const silent = previous.announcement && { ...previous.announcement, text: "" };
   // Déconnecté : on repart de zéro, la prochaine connexion n'est pas un rétablissement.
-  if (status === null) return { status, settled: null, announcement: previous.announcement };
+  if (status === null) return { status, settled: null, announcement: silent };
   if (status === "syncing" || status === "consent") return { ...previous, status };
-  const next = announcementText(previous.settled, status);
+  const next = announcementText(previous.settled, status, options);
   return {
     status,
     settled: status,
     announcement: next
       ? { ...next, count: (previous.announcement?.count ?? 0) + 1 }
-      : previous.announcement,
+      : status === previous.settled
+        ? previous.announcement
+        : silent,
   };
 }

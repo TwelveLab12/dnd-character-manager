@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { useAccountSync } from "@/repositories/repository-provider";
 import { advanceAnnouncer, INITIAL_ANNOUNCER, syncIndicator } from "./sync-indicator";
@@ -14,11 +15,16 @@ export function SyncAnnouncer() {
   const status = syncIndicator(state)?.status ?? null;
   const [announcer, setAnnouncer] = useState(INITIAL_ANNOUNCER);
   // Suivre l'état pendant le rendu, sans effet : chaque changement est vu une fois.
-  if (status !== announcer.status) setAnnouncer(advanceAnnouncer(announcer, status));
+  const onAccountPage = usePathname() === "/account";
+  if (status !== announcer.status) {
+    setAnnouncer(advanceAnnouncer(announcer, status, { onAccountPage }));
+  }
 
   const { announcement } = announcer;
   // Une espace insécable une fois sur deux : le même texte, annoncé de nouveau, change quand même.
-  const text = announcement ? `${announcement.text}${announcement.count % 2 ? "" : " "}` : "";
+  const text = announcement?.text
+    ? `${announcement.text}${announcement.count % 2 ? "" : "\u00a0"}`
+    : "";
   return (
     <div className="sr-only">
       <p role="status">{announcement && !announcement.urgent ? text : ""}</p>

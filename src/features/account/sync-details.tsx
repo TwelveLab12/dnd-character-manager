@@ -7,7 +7,12 @@ import type { SyncResult } from "@/lib/sync/sync";
 import type { SyncState } from "@/lib/sync/sync-controller";
 import { WAITING } from "./pending";
 import { SyncIcon } from "./sync-icon";
-import { indicatorOfSync, type SyncIndicator } from "./sync-indicator";
+import {
+  announcementText,
+  indicatorOfSync,
+  type SyncIndicator,
+  type SyncIndicatorStatus,
+} from "./sync-indicator";
 
 const someCharacters = (count: number) => (count === 1 ? "Un personnage" : `${count} personnages`);
 
@@ -63,7 +68,19 @@ function LastSync({ at, now }: { at: Date; now: Date }) {
   );
 }
 
-type Manual = "idle" | "requested" | "running";
+/** Ce qu'annonce la fin d'une passe demandée, quand l'annonce générale n'a rien dit. */
+function manualOutcome(indicator: SyncIndicator): string {
+  switch (indicator.status) {
+    case "synced":
+      return "Synchronisation terminée.";
+    case "skipped":
+      return "Synchronisation terminée, des personnages restent écartés.";
+    default:
+      return statusSentence(indicator);
+  }
+}
+
+type Manual = { phase: "idle" } | { phase: "requested" | "running"; before: SyncIndicatorStatus };
 
 /**
  * L'état de la synchronisation sur la page Compte (#244) : où elle en est, quand elle a réussi pour
@@ -81,18 +98,24 @@ export function SyncDetails({
 }) {
   const indicator = indicatorOfSync(sync);
   const busy = indicator.status === "syncing" || indicator.status === "offline";
-  // « Synchroniser maintenant » annonce sa fin : sans elle, rien ne dirait que la passe a réussi.
-  const [manual, setManual] = useState<Manual>("idle");
-  const [done, setDone] = useState(0);
-  if (manual === "requested" && indicator.status === "syncing") setManual("running");
-  if (manual === "running" && indicator.status !== "syncing") {
-    setManual("idle");
-    if (indicator.status === "synced") setDone(done + 1);
+  // Une passe demandée annonce toujours sa fin (RGAA 7.5) : sinon, un échec répété ou des
+  // personnages toujours écartés ne diraient rien à qui vient d'appuyer.
+  const [manual, setManual] = useState<Manual>({ phase: "idle" });
+  const [outcome, setOutcome] = useState<{ text: string; count: number } | null>(null);
+  if (manual.phase === "requested" && indicator.status === "syncing") {
+    setManual({ ...manual, phase: "running" });
+  }
+  if (manual.phase === "running" && indicator.status !== "syncing") {
+    setManual({ phase: "idle" });
+    // Un changement d'état s'annonce déjà sur toutes les pages : ne pas le dire deux fois.
+    if (!announcementText(manual.before, indicator.status, { onAccountPage: true })) {
+      setOutcome({ text: manualOutcome(indicator), count: (outcome?.count ?? 0) + 1 });
+    }
   }
 
   function syncNow() {
     if (busy) return;
-    setManual("requested");
+    setManual({ phase: "requested", before: indicator.status });
     onSyncNow();
   }
 
@@ -124,7 +147,7 @@ export function SyncDetails({
         Synchroniser maintenant
       </Button>
       <p role="status" className="sr-only">
-        {done > 0 ? `Synchronisation terminée.${done % 2 ? "" : " "}` : ""}
+        {outcome ? `${outcome.text}${outcome.count % 2 ? "" : "\u00a0"}` : ""}
       </p>
     </section>
   );
