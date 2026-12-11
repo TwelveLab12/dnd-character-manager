@@ -173,6 +173,13 @@ describe("réseau", () => {
     expect(run).toHaveBeenCalledTimes(2);
   });
 
+  it("au retour du réseau, se dit en cours avant même que la passe parte", async () => {
+    const { controller } = setup({ run: () => new Promise(() => {}), online: false });
+    controller.setOnline(true);
+    // Pas « idle » : avec la date d'une passe ancienne, l'interface le prendrait pour « à jour ».
+    expect(controller.getState().status).toBe("syncing");
+  });
+
   it("oublie l'erreur au retour du réseau : la passe qui repart n'en garde pas", async () => {
     let attempt = 0;
     const { controller } = setup({
