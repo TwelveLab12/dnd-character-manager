@@ -7,6 +7,7 @@ import { downloadJson, exportBackupToJson } from "@/import-export/exporter";
 import type { AuthUser } from "@/lib/auth";
 import { useCharacterRepository, useSpellRepository } from "@/repositories/repository-provider";
 import { authErrorMessage } from "./auth-error-message";
+import { PendingIcon, WAITING } from "./pending";
 
 function sendLabel(localCount: number): string {
   if (localCount === 0) return "Synchroniser cet appareil";
@@ -15,10 +16,17 @@ function sendLabel(localCount: number): string {
 }
 
 function countSentence(localCount: number): string {
-  if (localCount === 0) return "Cet appareil ne garde que des personnages supprimés.";
-  if (localCount === 1) return "Cet appareil contient un personnage.";
-  return `Cet appareil contient ${localCount} personnages.`;
+  if (localCount === 0) {
+    return "Cet appareil ne garde que des personnages supprimés : leur suppression sera envoyée à ce compte.";
+  }
+  const count =
+    localCount === 1
+      ? "Cet appareil contient un personnage."
+      : `Cet appareil contient ${localCount} personnages.`;
+  return `${count} Envoyés à ce compte, vous les retrouverez sur vos autres appareils.`;
 }
+
+const BUSY = { send: "Envoi en cours…", decline: "Déconnexion…" } as const;
 
 /** « Exporter tout d'abord » : la même sauvegarde que le panneau Données, lue au moment du clic. */
 function ExportAllButton({ disabled }: { disabled: boolean }) {
@@ -37,7 +45,7 @@ function ExportAllButton({ disabled }: { disabled: boolean }) {
     <Button
       type="button"
       variant="outline"
-      className="w-fit"
+      className={`w-fit ${WAITING}`}
       aria-disabled={disabled}
       onClick={() => {
         if (!disabled) void exportAll();
@@ -68,20 +76,20 @@ export function ConsentPrompt({
   onSend,
   onDecline,
 }: ConsentPromptProps) {
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<keyof typeof BUSY | null>(null);
   const [error, setError] = useState<string | null>(null);
   const declineHelpId = useId();
 
-  async function run(action: () => Promise<void>) {
+  async function run(kind: keyof typeof BUSY, action: () => Promise<void>) {
     if (pending) return;
-    setPending(true);
+    setPending(kind);
     setError(null);
     try {
       await action();
     } catch (cause) {
       setError(authErrorMessage(cause));
     } finally {
-      setPending(false);
+      setPending(null);
     }
   }
 
@@ -91,15 +99,15 @@ export function ConsentPrompt({
         Vous êtes connecté avec l&rsquo;adresse{" "}
         <strong className="font-semibold wrap-anywhere">{user.email ?? "inconnue"}</strong>.
       </p>
-      <p>
-        {countSentence(localCount)} Envoyés à ce compte, vous les retrouverez sur vos autres
-        appareils. Rien n&rsquo;est envoyé avant votre réponse.
-      </p>
+      <p>{countSentence(localCount)} Rien n&rsquo;est envoyé avant votre réponse.</p>
       {otherAccount && (
-        <p className="flex items-start gap-2 rounded-md border p-3 font-medium">
+        <p className="flex items-start gap-2 rounded-md border p-3">
           <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-          Cet appareil a déjà été synchronisé avec un autre compte : ses personnages
-          s&rsquo;ajouteront à ceux de ce compte.
+          <span>
+            <strong className="font-semibold">Attention :</strong> cet appareil a déjà été
+            synchronisé avec un autre compte. Ses personnages s&rsquo;ajouteront à ceux de ce
+            compte.
+          </span>
         </p>
       )}
       <p className="text-sm text-muted-foreground">
@@ -107,23 +115,28 @@ export function ConsentPrompt({
       </p>
 
       <div className="flex flex-wrap gap-2">
-        <Button type="button" aria-disabled={pending} onClick={() => void run(onSend)}>
-          <CloudUpload aria-hidden />
+        <Button
+          type="button"
+          className={WAITING}
+          aria-disabled={pending !== null}
+          onClick={() => void run("send", onSend)}
+        >
+          {pending === "send" ? <PendingIcon visible /> : <CloudUpload aria-hidden />}
           {sendLabel(localCount)}
         </Button>
-        <ExportAllButton disabled={pending} />
+        <ExportAllButton disabled={pending !== null} />
       </div>
 
       <div className="grid gap-1">
         <Button
           type="button"
           variant="ghost"
-          className="w-fit"
-          aria-disabled={pending}
+          className={`w-fit ${WAITING}`}
+          aria-disabled={pending !== null}
           aria-describedby={declineHelpId}
-          onClick={() => void run(onDecline)}
+          onClick={() => void run("decline", onDecline)}
         >
-          <LogOut aria-hidden />
+          {pending === "decline" ? <PendingIcon visible /> : <LogOut aria-hidden />}
           Ne pas synchroniser cet appareil
         </Button>
         <p id={declineHelpId} className="text-sm text-muted-foreground">
@@ -131,6 +144,10 @@ export function ConsentPrompt({
         </p>
       </div>
 
+      {/* Toujours rendue : la région existe déjà quand l'attente commence. */}
+      <p role="status" className="sr-only">
+        {pending ? BUSY[pending] : ""}
+      </p>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

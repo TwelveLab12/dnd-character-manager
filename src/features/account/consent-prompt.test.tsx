@@ -123,9 +123,40 @@ describe("AccountPage : accord à la première connexion (#242)", () => {
     await new LocalStorageSyncStateStore().grantConsent("user-autre@example.com");
     renderPage();
 
+    const warning = await screen.findByText(/a déjà été synchronisé avec un autre compte/);
+    // « Attention » est écrit : l'icône seule ne le dirait pas à un lecteur d'écran (RGAA 1.2).
+    expect(warning.closest("p")).toHaveTextContent(/^Attention : cet appareil/);
+  });
+
+  it("annonce l'attente pendant la déconnexion, et garde le focus sur le bouton (RGAA 7.5)", async () => {
+    await addCharacters("Yomi");
+    const { auth, user } = renderPage();
+    const decline = await screen.findByRole("button", { name: "Ne pas synchroniser cet appareil" });
+    const release = auth.hold("signOut");
+
+    await user.click(decline);
+    expect(screen.getByRole("status")).toHaveTextContent("Déconnexion…");
+    expect(decline).toHaveAttribute("aria-disabled", "true");
+    expect(decline).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Envoyer mon personnage" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+
+    release();
+    expect(await screen.findByRole("heading", { level: 2, name: "Se connecter" })).toHaveFocus();
+  });
+
+  it("ne promet pas de retrouver des personnages quand l'appareil ne garde que des suppressions", async () => {
+    await addCharacters("Yomi");
+    await new LocalStorageCharacterRepository().delete("Yomi");
+    renderPage();
+
     expect(
-      await screen.findByText(/a déjà été synchronisé avec un autre compte/),
+      await screen.findByText(/leur suppression sera envoyée à ce compte/),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/vous les retrouverez/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Synchroniser cet appareil" })).toBeInTheDocument();
   });
 
   it("« Exporter tout d'abord » télécharge la sauvegarde complète, sans rien envoyer", async () => {

@@ -53,6 +53,13 @@ test.describe("synchronisation entre deux appareils", { tag: "@supabase" }, () =
       await expect(consent).toBeFocused();
       const axe = await new AxeBuilder({ page: a }).withTags(AXE_TAGS).analyze();
       expect(axe.violations.map((violation) => violation.id)).toEqual([]);
+      // L'adresse longue et les boutons tiennent à 320 px sans faire défiler la page (WCAG 1.4.10).
+      await a.setViewportSize({ width: 320, height: 640 });
+      const overflow = await a.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+      await a.setViewportSize({ width: 1280, height: 720 });
       await a.getByRole("button", { name: `Envoyer mes ${names.length} personnages` }).click();
       await expect(a.getByRole("heading", { level: 2, name: "Connecté" })).toBeFocused();
 

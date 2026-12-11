@@ -1,12 +1,13 @@
 "use client";
 
-import { Loader2, Mail } from "lucide-react";
+import { Mail } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { AuthService, LinkResult } from "@/lib/auth";
 import { authErrorMessage, isInputError } from "./auth-error-message";
+import { PendingIcon, WAITING } from "./pending";
 import { CODE_LENGTH, validateCode, validateEmail } from "./validation";
 
 const LINK_MESSAGES: Record<LinkResult, string> = {
@@ -33,14 +34,6 @@ interface ShownError {
   message: string;
   input: boolean;
   key: number;
-}
-
-// Un bouton en attente reste focalisable (`aria-disabled` plutôt que `disabled`, qui ferait perdre
-// le focus) mais se voit inactif.
-const WAITING = "aria-disabled:cursor-not-allowed aria-disabled:opacity-60";
-
-function PendingIcon({ visible }: { visible: boolean }) {
-  return visible ? <Loader2 aria-hidden className="motion-safe:animate-spin" /> : null;
 }
 
 /**
