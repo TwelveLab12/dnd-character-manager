@@ -3,6 +3,12 @@
 # Reference: https://supabase.com/docs/guides/local-development/cli/config
 # This file describes the LOCAL database: never `supabase config push` (.claude/kit/supabase.md).
 
+# Projet hébergé : ses réglages (Auth, URL, SMTP, Data API) se font dans son tableau de bord et sont
+# décrits dans docs/supabase.md. L'intégration GitHub de Supabase n'y applique que les migrations et
+# ignore le reste de ce fichier, sauf un bloc `[remotes.<nom>]` qui porte l'identifiant du projet :
+# elle y pousserait ses réglages, `site_url` en localhost compris. Jamais de bloc `[remotes]` qui vise
+# la production (#247).
+
 # Ports : chaque port exposé sur le poste vaut celui de la CLI + 10 (54321 → 54331…). La base
 # locale de workout-manager garde les ports par défaut, et les deux piles doivent pouvoir tourner
 # en même temps sans que l'une arrête l'autre (#228). Un port ajouté ici suit la même règle. En CI,
