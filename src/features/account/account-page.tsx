@@ -14,6 +14,7 @@ import { BackLink } from "@/features/shared/back-link";
 import { FullscreenToggle } from "@/features/shared/fullscreen-toggle";
 import { authErrorMessage } from "./auth-error-message";
 import { ConsentPrompt } from "./consent-prompt";
+import { PendingIcon, WAITING } from "./pending";
 import { SignInForm } from "./sign-in-form";
 import { SyncDetails } from "./sync-details";
 import { useAuthService, useAuthSession, type SessionState } from "./use-auth-session";
@@ -56,13 +57,17 @@ function SignedIn({
       <Button
         type="button"
         variant="outline"
-        className="w-fit"
+        className={`w-fit ${WAITING}`}
         onClick={() => void signOut()}
         aria-disabled={pending}
       >
-        <LogOut aria-hidden />
+        {pending ? <PendingIcon visible /> : <LogOut aria-hidden />}
         Se déconnecter
       </Button>
+      {/* Toujours rendue : la région existe déjà quand l'attente commence (RGAA 7.5). */}
+      <p role="status" className="sr-only">
+        {pending ? "Déconnexion…" : ""}
+      </p>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

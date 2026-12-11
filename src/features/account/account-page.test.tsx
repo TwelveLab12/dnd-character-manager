@@ -87,6 +87,22 @@ describe("AccountPage", () => {
     expect(heading).toHaveFocus();
   });
 
+  it("annonce l'attente de la déconnexion et garde le focus sur le bouton (RGAA 7.5)", async () => {
+    const auth = new FakeAuthService({ session: { user: { id: "u1", email: EMAIL } } });
+    const user = userEvent.setup();
+    render(<AccountPage auth={auth} />);
+    const signOut = await screen.findByRole("button", { name: "Se déconnecter" });
+    const release = auth.hold("signOut");
+
+    await user.click(signOut);
+    expect(screen.getByRole("status")).toHaveTextContent("Déconnexion…");
+    expect(signOut).toHaveAttribute("aria-disabled", "true");
+    expect(signOut).toHaveFocus();
+
+    release();
+    expect(await screen.findByRole("heading", { level: 2, name: "Se connecter" })).toHaveFocus();
+  });
+
   it("dit qu'un lien a expiré, jusqu'à la demande suivante", async () => {
     const auth = new FakeAuthService({ accounts: [EMAIL], linkResult: "link-expired" });
     const { user } = await renderSignedOut(auth);
