@@ -1,11 +1,12 @@
 "use client";
 
-import { BookOpen, Sparkles, UserRound, Wand2 } from "lucide-react";
+import { BookOpen, Sparkles, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useCharacterStore, useCharacterStoreApi, useSpellStore } from "@/stores/store-provider";
 import { Button } from "@/components/ui/button";
 import { PageTitle } from "@/components/ui/page-title";
+import { AccountLink } from "@/features/account/account-link";
 import { FullscreenToggle } from "@/features/shared/fullscreen-toggle";
 import { useHasUnseenChangelog } from "@/features/changelog/use-changelog-seen";
 import { isSupabaseConfigured } from "@/lib/supabase/public-env";
@@ -89,14 +90,7 @@ export function CharacterList() {
             </Link>
           </Button>
           {/* Le compte n'existe que si le build connaît un projet Supabase (docs/adr/0077). */}
-          {isSupabaseConfigured() && (
-            <Button variant="outline" asChild>
-              <Link href="/account">
-                <UserRound />
-                Compte
-              </Link>
-            </Button>
-          )}
+          {isSupabaseConfigured() && <AccountLink />}
           <DataPanel />
           <CreateCharacterDialog />
         </div>

@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { InstallPrompt } from "@/features/pwa/install-prompt";
 import { ServiceWorkerRegistrar } from "@/features/pwa/service-worker-registrar";
+import { SyncAnnouncer } from "@/features/account/sync-announcer";
 import { SkipLink } from "@/features/shared/main-landmark";
 import "./globals.css";
 
@@ -58,6 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <TooltipProvider>{children}</TooltipProvider>
             <ServiceWorkerRegistrar />
           </StoreProvider>
+          <SyncAnnouncer />
         </RepositoryProvider>
         <Toaster />
         <InstallPrompt />

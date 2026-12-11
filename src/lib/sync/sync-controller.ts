@@ -134,7 +134,9 @@ export function createSyncController<Result>({
         return;
       }
       failures = 0;
-      setState({ status: running ? "syncing" : "idle", error: null });
+      // La passe part tout de suite : l'état ne repasse pas par un faux « à jour », qui
+      // s'annoncerait comme un rétablissement avant qu'elle ait réussi (#244).
+      setState({ status: "syncing", error: null });
       schedule(0);
     },
     stop() {

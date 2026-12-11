@@ -38,7 +38,10 @@ export interface SyncResult {
   pushed: number;
   /** Documents du serveur que cette version de l'application ne sait pas lire, écartés. */
   invalid: number;
-  /** Documents que le serveur a refusés pendant cette passe, écartés. */
+  /**
+   * Documents de l'appareil que le serveur refuse, écartés : refusés pendant cette passe ou avant,
+   * tant que leur version n'a pas changé (l'interface les signale jusque-là).
+   */
   rejected: number;
 }
 
@@ -172,7 +175,11 @@ async function syncKind<T extends SyncedDocument>(
     const rejected = await state.rejectedVersions(userId, kind);
     for (const document of await readLocal()) {
       if (known.get(document.id) === document.updatedAt) continue;
-      if (rejected.get(document.id) === document.updatedAt) continue;
+      if (rejected.get(document.id) === document.updatedAt) {
+        // Pas renvoyé à chaque passe, mais toujours compté : il n'est toujours pas sur le compte.
+        result.rejected += 1;
+        continue;
+      }
       let outcome;
       try {
         outcome = await remote.push(kind, document);
