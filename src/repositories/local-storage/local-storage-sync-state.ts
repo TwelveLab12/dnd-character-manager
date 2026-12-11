@@ -1,3 +1,4 @@
+import type { ConsentStore } from "@/lib/sync/consent";
 import type { PullCursor } from "@/lib/sync/remote";
 import type { SyncStateStore } from "@/lib/sync/sync-state";
 import { LocalStorageClient } from "./local-storage-client";
@@ -14,6 +15,8 @@ interface KindState {
 }
 
 interface AccountState {
+  /** Date de l'accord donné pour envoyer les fiches de l'appareil à ce compte (#242). */
+  consentedAt?: string;
   kinds: Record<string, KindState>;
 }
 
@@ -28,7 +31,7 @@ const emptyKind = (): KindState => ({ cursor: null, known: {}, rejected: {}, unr
  * fiches, par compte puis par sorte. Chaque méthode lit puis écrit d'un bloc : deux onglets ouverts
  * ne perdent au pire qu'une information, et la passe suivante la retrouve.
  */
-export class LocalStorageSyncStateStore implements SyncStateStore {
+export class LocalStorageSyncStateStore implements SyncStateStore, ConsentStore {
   private readonly store: LocalStorageClient<SyncStateData>;
 
   constructor({ storage }: { storage?: Storage } = {}) {
@@ -39,17 +42,34 @@ export class LocalStorageSyncStateStore implements SyncStateStore {
     return { ...emptyKind(), ...this.store.read().accounts[userId]?.kinds[kind] };
   }
 
-  private update(userId: string, kind: string, change: (state: KindState) => KindState): void {
+  private updateAccount(userId: string, change: (account: AccountState) => AccountState): void {
     const data = this.store.read();
     const account = data.accounts[userId] ?? { kinds: {} };
-    const next = change({ ...emptyKind(), ...account.kinds[kind] });
-    this.store.write({
-      ...data,
-      accounts: {
-        ...data.accounts,
-        [userId]: { ...account, kinds: { ...account.kinds, [kind]: next } },
-      },
-    });
+    this.store.write({ ...data, accounts: { ...data.accounts, [userId]: change(account) } });
+  }
+
+  private update(userId: string, kind: string, change: (state: KindState) => KindState): void {
+    this.updateAccount(userId, (account) => ({
+      ...account,
+      kinds: { ...account.kinds, [kind]: change({ ...emptyKind(), ...account.kinds[kind] }) },
+    }));
+  }
+
+  async hasConsent(userId: string): Promise<boolean> {
+    return this.store.read().accounts[userId]?.consentedAt !== undefined;
+  }
+
+  async grantConsent(userId: string): Promise<void> {
+    this.updateAccount(userId, (account) => ({
+      ...account,
+      consentedAt: new Date().toISOString(),
+    }));
+  }
+
+  async consentedByOtherAccount(userId: string): Promise<boolean> {
+    return Object.entries(this.store.read().accounts).some(
+      ([other, account]) => other !== userId && account.consentedAt !== undefined,
+    );
   }
 
   async getCursor(userId: string, kind: string): Promise<PullCursor | null> {

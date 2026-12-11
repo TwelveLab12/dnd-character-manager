@@ -51,6 +51,21 @@ describe("LocalStorageSyncStateStore", () => {
     expect(await state.unreadable(ALICE, "character")).toEqual(new Set(["y"]));
   });
 
+  it("remembers consent per account, and tells when another account already has it", async () => {
+    expect(await state.hasConsent(ALICE)).toBe(false);
+    expect(await state.consentedByOtherAccount(BOB)).toBe(false);
+
+    await state.markSynced(ALICE, "character", "a", "T1");
+    await state.grantConsent(ALICE);
+
+    expect(await state.hasConsent(ALICE)).toBe(true);
+    expect(await state.hasConsent(BOB)).toBe(false);
+    expect(await state.consentedByOtherAccount(BOB)).toBe(true);
+    expect(await state.consentedByOtherAccount(ALICE)).toBe(false);
+    // L'accord ne touche pas à l'état de synchronisation du compte.
+    expect(await state.knownRemote(ALICE, "character")).toEqual(new Map([["a", "T1"]]));
+  });
+
   it("is stored apart from the characters", async () => {
     await state.markSynced(ALICE, "character", "a", "T1");
     expect(window.localStorage.getItem("dnd-character-manager:v1:sync")).toContain(ALICE);
