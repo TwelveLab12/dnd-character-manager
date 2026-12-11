@@ -33,7 +33,9 @@ export function SyncIcon({
     <Icon
       aria-hidden
       className={cn(
-        status === "syncing" && "motion-safe:animate-spin",
+        // Cinq tours au plus (WCAG 2.2.2) : une passe sans fin ne fait pas tourner l'icône sans fin.
+        // Elle repart à chaque passe, l'icône étant remontée à chaque changement d'état.
+        status === "syncing" && "motion-safe:animate-[spin_1s_linear_5]",
         status === "error" && "text-destructive",
         className,
       )}
