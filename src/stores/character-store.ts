@@ -11,6 +11,11 @@ export interface CharacterStoreState {
   isLoading: boolean;
   error: string | null;
   load: () => Promise<void>;
+  /**
+   * Relit le repository sans écran de chargement, après une version reçue d'un autre appareil
+   * (docs/adr/0075, règle b) : la page en cours se met à jour sans clignoter.
+   */
+  refresh: () => Promise<void>;
   create: (character: Character) => Promise<void>;
   update: (id: string, character: Character) => Promise<Character>;
   upsertMany: (characters: Character[]) => Promise<UpsertManyResult>;
@@ -49,6 +54,14 @@ export function createCharacterStore(
         set({ characters, isLoading: false });
       } catch (error) {
         set({ error: toErrorMessage(error), isLoading: false });
+      }
+    },
+
+    refresh: async () => {
+      try {
+        set({ characters: await repository.list(), error: null });
+      } catch (error) {
+        set({ error: toErrorMessage(error) });
       }
     },
 

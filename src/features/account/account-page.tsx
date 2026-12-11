@@ -5,14 +5,17 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PageTitle } from "@/components/ui/page-title";
 import { SectionTitle } from "@/components/ui/section-title";
-import type { AuthService, AuthSession } from "@/lib/auth";
+import type { AuthService, AuthUser } from "@/lib/auth";
+import type { AccountState } from "@/lib/sync/account-sync";
+import { useAccountSync } from "@/repositories/repository-provider";
 import { BackLink } from "@/features/shared/back-link";
 import { FullscreenToggle } from "@/features/shared/fullscreen-toggle";
 import { authErrorMessage } from "./auth-error-message";
+import { ConsentPrompt } from "./consent-prompt";
 import { SignInForm } from "./sign-in-form";
 import { useAuthService, useAuthSession, type SessionState } from "./use-auth-session";
 
-function SignedIn({ auth, session }: { auth: AuthService; session: AuthSession }) {
+function SignedIn({ user, onSignOut }: { user: AuthUser; onSignOut: () => Promise<void> }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -22,7 +25,7 @@ function SignedIn({ auth, session }: { auth: AuthService; session: AuthSession }
     setError(null);
     try {
       // La session fermée arrive par onChange : la page repasse au formulaire.
-      await auth.signOut();
+      await onSignOut();
     } catch (cause) {
       setError(authErrorMessage(cause));
       setPending(false);
@@ -33,7 +36,7 @@ function SignedIn({ auth, session }: { auth: AuthService; session: AuthSession }
     <div className="grid gap-4">
       <p>
         Vous êtes connecté avec l&rsquo;adresse{" "}
-        <strong className="font-semibold wrap-anywhere">{session.user.email ?? "inconnue"}</strong>.
+        <strong className="font-semibold wrap-anywhere">{user.email ?? "inconnue"}</strong>.
       </p>
       <Button
         type="button"
@@ -54,9 +57,37 @@ function SignedIn({ auth, session }: { auth: AuthService; session: AuthSession }
   );
 }
 
-function sectionTitle(state: SessionState): string {
-  return state.status === "signed-in" ? "Connecté" : "Se connecter";
+type View =
+  | { status: "loading" }
+  | { status: "signed-out" }
+  | Extract<AccountState, { status: "consent" }>
+  | { status: "signed-in"; user: AuthUser };
+
+/**
+ * Ce que la page montre. Avec le module de synchronisation, son état fait foi : il sait si l'accord
+ * est attendu (#242). Sans lui (build sans projet, module pas chargé, tests de la page seule), la
+ * session suffit.
+ */
+function viewOf(account: AccountState, session: SessionState): View {
+  switch (account.status) {
+    case "unavailable":
+      return session.status === "signed-in"
+        ? { status: "signed-in", user: session.session.user }
+        : session;
+    case "loading":
+    case "signed-out":
+    case "consent":
+      return account;
+    case "signed-in":
+      return { status: "signed-in", user: account.user };
+  }
 }
+
+const SECTION_TITLES: Record<Exclude<View["status"], "loading">, string> = {
+  "signed-out": "Se connecter",
+  consent: "Personnages de cet appareil",
+  "signed-in": "Connecté",
+};
 
 /**
  * Page « Compte » (docs/adr/0077) : connexion par code reçu par e-mail, et déconnexion. Elle
@@ -64,17 +95,22 @@ function sectionTitle(state: SessionState): string {
  */
 export function AccountPage({ auth: injected }: { auth?: AuthService | null }) {
   const auth = useAuthService(injected);
-  const state = useAuthSession(auth);
+  const session = useAuthSession(auth);
+  const { state: accountState, account } = useAccountSync();
+  const view = viewOf(accountState, session);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const previous = useRef(state.status);
+  const previous = useRef(view.status);
 
-  // Connexion ou déconnexion depuis cette page : le contenu change, le focus va à son titre pour
-  // ne pas se perdre avec le bouton qui disparaît.
+  // Connexion, accord ou déconnexion depuis cette page : le contenu change, le focus va à son titre
+  // pour ne pas se perdre avec le bouton qui disparaît.
   useEffect(() => {
     const from = previous.current;
-    previous.current = state.status;
-    if (from !== "loading" && from !== state.status) headingRef.current?.focus();
-  }, [state.status]);
+    previous.current = view.status;
+    if (from !== "loading" && from !== view.status) headingRef.current?.focus();
+  }, [view.status]);
+
+  // La synchronisation s'arrête avant la déconnexion quand elle tourne.
+  const signOut = account ? account.signOut : () => auth?.signOut() ?? Promise.resolve();
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-6 py-12">
@@ -93,15 +129,23 @@ export function AccountPage({ auth: injected }: { auth?: AuthService | null }) {
 
       {auth === null ? (
         <p>Le compte n&rsquo;est pas disponible sur cette version de l&rsquo;application.</p>
-      ) : !auth || state.status === "loading" ? (
+      ) : !auth || view.status === "loading" ? (
         <p className="text-sm text-muted-foreground">Chargement…</p>
       ) : (
         <section aria-labelledby="compte-etat" className="grid gap-4">
           <SectionTitle id="compte-etat" ref={headingRef} tabIndex={-1}>
-            {sectionTitle(state)}
+            {SECTION_TITLES[view.status]}
           </SectionTitle>
-          {state.status === "signed-in" ? (
-            <SignedIn auth={auth} session={state.session} />
+          {view.status === "signed-in" ? (
+            <SignedIn user={view.user} onSignOut={signOut} />
+          ) : view.status === "consent" && account ? (
+            <ConsentPrompt
+              user={view.user}
+              localCount={view.localCount}
+              otherAccount={view.otherAccount}
+              onSend={account.grantConsent}
+              onDecline={account.signOut}
+            />
           ) : (
             <SignInForm auth={auth} />
           )}

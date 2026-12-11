@@ -1,10 +1,11 @@
 import type { Character } from "@/domain/character";
 import { characterSchema } from "@/import-export/schemas/character-schema";
 import type { LocalDocuments } from "./documents";
+import { CHARACTER_KIND } from "./kinds";
 import type { SyncKind } from "./sync";
 
 /** La sorte des personnages dans la table `documents` (docs/adr/0076). */
-export const CHARACTER_KIND = "character";
+export { CHARACTER_KIND };
 
 /**
  * Valide une fiche reçue du serveur comme une fiche importée (docs/adr/0076, point 1) : même

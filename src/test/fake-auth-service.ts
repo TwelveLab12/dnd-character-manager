@@ -105,6 +105,7 @@ export class FakeAuthService implements AuthService {
   }
 
   async signOut(): Promise<void> {
+    await this.waitIfHeld("signOut");
     this.takeFailure("signOut");
     this.setSession(null);
   }

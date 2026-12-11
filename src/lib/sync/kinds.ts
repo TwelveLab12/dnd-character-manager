@@ -1,0 +1,5 @@
+/**
+ * Les sortes de documents synchronisés (docs/adr/0076), à part de leur schéma : un module qui ne
+ * fait que les nommer (un store, un fournisseur) n'emporte pas Zod.
+ */
+export const CHARACTER_KIND = "character";

@@ -92,6 +92,22 @@ describe("createCharacterStore", () => {
     expect(store.getState().characters).toEqual([stored]);
   });
 
+  it("refreshes from the repository without showing a loading state", async () => {
+    const repository = new InMemoryCharacterRepository();
+    await repository.create(makeTestCharacter({ id: "a" }));
+    const store = createCharacterStore(repository);
+    await store.getState().load();
+    await repository.create(makeTestCharacter({ id: "b" }));
+    const loadingStates: boolean[] = [];
+    const unsubscribe = store.subscribe((state) => loadingStates.push(state.isLoading));
+
+    await store.getState().refresh();
+    unsubscribe();
+
+    expect(store.getState().characters.map((c) => c.id)).toEqual(["a", "b"]);
+    expect(loadingStates).not.toContain(true);
+  });
+
   it("surfaces a repository error from load() without throwing", async () => {
     const repository = new InMemoryCharacterRepository();
     repository.list = () => Promise.reject(new Error("boom"));

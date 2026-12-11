@@ -1,10 +1,12 @@
 "use client";
 
-import { createContext, useContext, useMemo } from "react";
+import { createContext, useContext, useEffect, useMemo } from "react";
 import type { ReactNode } from "react";
+import { CHARACTER_KIND } from "@/lib/sync/kinds";
 import {
   useActivityLogRepository,
   useCharacterRepository,
+  useRemoteChanges,
   useSpellRepository,
 } from "@/repositories/repository-provider";
 import type { ActivityLogStoreHook, ActivityLogStoreState } from "./activity-log-store";
@@ -45,6 +47,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       activityLogStore,
     };
   }, [characterRepository, spellRepository, activityLogRepository]);
+
+  // Une version reçue d'un autre appareil est déjà écrite dans le repository : le store la relit,
+  // sans écran de chargement (docs/adr/0075, règle b).
+  const remoteChanges = useRemoteChanges();
+  useEffect(
+    () =>
+      remoteChanges.subscribe((kind) => {
+        if (kind === CHARACTER_KIND) void stores.characterStore.getState().refresh();
+      }),
+    [remoteChanges, stores],
+  );
 
   return <StoreContext.Provider value={stores}>{children}</StoreContext.Provider>;
 }
