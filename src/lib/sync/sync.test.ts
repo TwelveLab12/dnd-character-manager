@@ -420,15 +420,15 @@ describe("garde-fous", () => {
     expect((await serverDocuments()).map((row) => row.id)).toEqual(["yomi"]);
   });
 
-  it("un document refusé par le serveur est écarté sans bloquer les autres, puis repart une fois modifié", async () => {
+  it("un document refusé par le serveur est écarté sans bloquer les autres, compté tant qu'il l'est, puis repart une fois modifié", async () => {
     const a = device();
     await a.repository.create(character("yomi"));
     await a.repository.create(character("big", { notes: "x".repeat(1_200_000) }));
 
     expect(await sync(a)).toMatchObject({ pushed: 1, rejected: 1 });
     expect((await serverDocuments()).map((row) => row.id)).toEqual(["yomi"]);
-    // La même version ne repart pas à chaque passe.
-    expect(await sync(a)).toMatchObject({ pushed: 0, rejected: 0 });
+    // La même version ne repart pas à chaque passe, mais reste comptée comme écartée.
+    expect(await sync(a)).toMatchObject({ pushed: 0, rejected: 1 });
 
     await a.repository.update("big", { ...character("big"), notes: "Raccourcies" });
     expect(await sync(a)).toMatchObject({ pushed: 1, rejected: 0 });
