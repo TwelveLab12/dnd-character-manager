@@ -30,7 +30,9 @@ pnpm generate:icons  # régénère les icônes PWA/favicon (d20) — utilitaire 
   la source de vérité : la synchronisation Supabase est un module à part, branché dans ce fichier,
   pas une implémentation qui remplacerait celle-ci. Voir
   [docs/adr/0002](docs/adr/0002-repository-pattern-localstorage-v1.md) et
-  [docs/adr/0075](docs/adr/0075-optional-account-local-first-sync.md).
+  [docs/adr/0075](docs/adr/0075-optional-account-local-first-sync.md). Le projet Supabase hébergé
+  (intégration GitHub, Auth, variables Vercel) se règle à la main : voir
+  [docs/supabase.md](docs/supabase.md).
 - **`src/stores/`** — un store Zustand par ressource, créé par une factory qui reçoit le
   repository en paramètre (testable avec un repository en mémoire factice, sans React). Instancié
   une seule fois dans `store-provider.tsx`, imbriqué dans `RepositoryProvider`
