@@ -168,6 +168,10 @@ describe("CharacterList", () => {
 
     await user.click(screen.getByRole("button", { name: /supprimer/i }));
     const dialog = await screen.findByRole("alertdialog");
+    // La suppression suit sur les autres appareils du compte : la confirmation le dit (#257).
+    expect(dialog).toHaveAccessibleDescription(
+      "Le personnage sera supprimé de cet appareil, et de vos autres appareils s’ils sont synchronisés avec le même compte. Cette action est irréversible.",
+    );
     await user.click(within(dialog).getByRole("button", { name: /^supprimer$/i }));
 
     await waitFor(() => expect(screen.queryByText("Elara Duskwood")).not.toBeInTheDocument());
@@ -185,6 +189,9 @@ describe("CharacterList", () => {
 
     await user.click(screen.getByRole("button", { name: /import \/ export/i }));
     const panel = await screen.findByRole("dialog", { name: /import \/ export/i });
+    expect(panel).toHaveAccessibleDescription(
+      /^Vos personnages et vos sorts sont enregistrés dans ce navigateur, et dans votre compte si cet appareil est synchronisé\./,
+    );
     // Rien à exporter tant qu'il n'y a pas de données.
     expect(within(panel).getByRole("button", { name: /exporter les personnages/i })).toBeDisabled();
     expect(within(panel).getByRole("button", { name: /exporter tout/i })).toBeDisabled();

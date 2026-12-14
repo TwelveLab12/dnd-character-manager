@@ -18,9 +18,9 @@ describe("authErrorMessage", () => {
     );
   });
 
-  it("rassure hors ligne : les personnages restent sur l'appareil", () => {
+  it("rassure hors ligne : les personnages et les sorts restent sur l'appareil", () => {
     expect(authErrorMessage(new AuthError("offline", "net"))).toContain(
-      "vos personnages restent disponibles sur cet appareil",
+      "vos personnages et vos sorts restent disponibles sur cet appareil",
     );
   });
 

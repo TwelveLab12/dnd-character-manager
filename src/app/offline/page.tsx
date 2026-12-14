@@ -21,8 +21,8 @@ export default function OfflinePage() {
       <h1 className="font-heading text-2xl font-semibold">Hors ligne</h1>
       <p className="text-muted-foreground">
         Cette page n&apos;a pas encore été ouverte avec une connexion : elle sera disponible hors
-        ligne dès la prochaine visite en ligne. Tes personnages restent enregistrés sur cet
-        appareil.
+        ligne dès la prochaine visite en ligne. Vos personnages et vos sorts restent enregistrés sur
+        cet appareil.
       </p>
       <BackLink />
     </main>

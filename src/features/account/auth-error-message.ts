@@ -31,7 +31,7 @@ export function authErrorMessage(error: unknown): string {
     case "rate-limited":
       return "Trop d'e-mails ont été demandés pour le moment. Réessayez plus tard.";
     case "offline":
-      return "Pas de connexion à Internet. Le compte demande le réseau ; vos personnages restent disponibles sur cet appareil.";
+      return "Pas de connexion à Internet. Le compte demande le réseau ; vos personnages et vos sorts restent disponibles sur cet appareil.";
     default:
       return "La demande n'a pas abouti. Réessayez dans un instant.";
   }

@@ -167,8 +167,8 @@ export function CharacterCard({ character }: { character: Character }) {
               <AlertDialogHeader>
                 <AlertDialogTitle>Supprimer {character.name} ?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Cette action est irréversible : le personnage sera définitivement supprimé de ce
-                  navigateur.
+                  Le personnage sera supprimé de cet appareil, et de vos autres appareils
+                  s&rsquo;ils sont synchronisés avec le même compte. Cette action est irréversible.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
