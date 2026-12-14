@@ -36,6 +36,15 @@ async function openSpellLibrary(page: Page) {
   await expect(page.getByRole("button", { name: /^Détails : / }).first()).toBeVisible();
 }
 
+/** La section « Synchronisation » dit que tout est passé (la même phrase s'annonce aussi ailleurs). */
+async function expectSynced(page: Page) {
+  await expect(
+    page
+      .getByRole("region", { name: "Synchronisation" })
+      .getByText("Vos personnages et vos sorts sont synchronisés avec ce compte."),
+  ).toBeVisible();
+}
+
 test.describe("synchronisation entre deux appareils", { tag: "@supabase" }, () => {
   test.skip(!url, "NEXT_PUBLIC_SUPABASE_URL is not set: no local database");
 
@@ -158,16 +167,12 @@ test.describe("synchronisation entre deux appareils", { tag: "@supabase" }, () =
       await expect(a.getByRole("link", { name: `Modifier ${caster.name}` })).toBeVisible();
       await a.goto(await generateSignInLink(stack, email, new URL("/account", baseURL).href));
       await a.getByRole("button", { name: "Envoyer à mon compte" }).click();
-      await expect(
-        a.getByText("Vos personnages et vos sorts sont synchronisés avec ce compte."),
-      ).toBeVisible();
+      await expectSynced(a);
 
       // Second appareil, vide : la fiche reçue montre ses sorts, la bibliothèque les a tous.
       const b = await second.newPage();
       await b.goto(await generateSignInLink(stack, email, new URL("/account", baseURL).href));
-      await expect(
-        b.getByText("Vos personnages et vos sorts sont synchronisés avec ce compte."),
-      ).toBeVisible();
+      await expectSynced(b);
       await b.getByRole("link", { name: "Mes personnages" }).click();
       const characterUrl = await b
         .getByRole("link", { name: `Modifier ${caster.name}` })
