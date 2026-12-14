@@ -53,8 +53,8 @@ export function DataPanel() {
           <SheetHeader>
             <SheetTitle>Import / Export</SheetTitle>
             <SheetDescription>
-              Vos données sont stockées uniquement dans ce navigateur : exportez-les régulièrement
-              pour les sauvegarder ou les transférer.
+              Vos données sont enregistrées dans ce navigateur, et dans votre compte si cet appareil
+              est synchronisé. Exportez-les régulièrement pour en garder une sauvegarde.
             </SheetDescription>
           </SheetHeader>
 
