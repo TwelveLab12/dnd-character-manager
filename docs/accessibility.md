@@ -156,6 +156,12 @@ Relevé par la revue `a11y-reviewer` de
   défilante inatteignable au clavier, tableau sans en-têtes ni titre, récapitulatif d'après import
   non annoncé (RGAA 5.4, 7.3 et 7.5 ; WCAG 1.3.1, 2.1.1 et 4.1.3).
 
+Relevé en préparant [#257](https://github.com/TwelveLab12/dnd-character-manager/issues/257) :
+
+- [#258](https://github.com/TwelveLab12/dnd-character-manager/issues/258) — liste des personnages et
+  bibliothèque de sorts : après une suppression confirmée, le focus tombe sur la page (WCAG 2.4.3,
+  RGAA 12.8).
+
 ## Tenir ce document à jour
 
 - Remplir la colonne « Sur ce projet » au premier audit (`/claude-kit:a11y-audit`), puis à chaque
