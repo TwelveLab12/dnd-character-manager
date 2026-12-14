@@ -4,3 +4,5 @@
  */
 export const CHARACTER_KIND = "character";
 export const SPELL_KIND = "spell";
+
+export type DocumentKind = typeof CHARACTER_KIND | typeof SPELL_KIND;

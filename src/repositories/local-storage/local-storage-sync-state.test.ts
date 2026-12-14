@@ -52,18 +52,30 @@ describe("LocalStorageSyncStateStore", () => {
   });
 
   it("remembers consent per account, and tells when another account already has it", async () => {
-    expect(await state.hasConsent(ALICE)).toBe(false);
+    expect(await state.consentedKinds(ALICE)).toEqual(new Set());
     expect(await state.consentedByOtherAccount(BOB)).toBe(false);
 
     await state.markSynced(ALICE, "character", "a", "T1");
-    await state.grantConsent(ALICE);
+    await state.grantConsent(ALICE, ["character"]);
+    await state.grantConsent(ALICE, ["spell"]);
 
-    expect(await state.hasConsent(ALICE)).toBe(true);
-    expect(await state.hasConsent(BOB)).toBe(false);
+    expect(await state.consentedKinds(ALICE)).toEqual(new Set(["character", "spell"]));
+    expect(await state.consentedKinds(BOB)).toEqual(new Set());
     expect(await state.consentedByOtherAccount(BOB)).toBe(true);
     expect(await state.consentedByOtherAccount(ALICE)).toBe(false);
     // L'accord ne touche pas à l'état de synchronisation du compte.
     expect(await state.knownRemote(ALICE, "character")).toEqual(new Map([["a", "T1"]]));
+  });
+
+  it("reads a consent given before spells as covering characters only (docs/adr/0079)", async () => {
+    window.localStorage.setItem(
+      "dnd-character-manager:v1:sync",
+      JSON.stringify({
+        schemaVersion: 1,
+        data: { accounts: { [ALICE]: { consentedAt: "2026-12-11T17:00:00.000Z", kinds: {} } } },
+      }),
+    );
+    expect(await state.consentedKinds(ALICE)).toEqual(new Set(["character"]));
   });
 
   it("is stored apart from the characters", async () => {

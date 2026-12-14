@@ -1,4 +1,5 @@
 import type { LocalDocuments, SyncedDocument } from "./documents";
+import type { DocumentKind } from "./kinds";
 import {
   RejectedDocumentError,
   RemoteError,
@@ -23,8 +24,8 @@ export const PULL_OVERLAP_MS = 5_000;
 
 /** Une sorte de document synchronisée (docs/adr/0076) : comment la valider, où elle vit sur l'appareil. */
 export interface SyncKind<T extends SyncedDocument> {
-  /** `character`, `spell`… : la colonne `kind` de la table `documents`. */
-  kind: string;
+  /** La colonne `kind` de la table `documents`. */
+  kind: DocumentKind;
   /** Valide un document reçu comme un fichier importé ; `null` s'il ne passe pas. */
   parse(data: unknown): T | null;
   local: LocalDocuments<T>;

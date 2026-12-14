@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo } from "react";
 import type { ReactNode } from "react";
-import { CHARACTER_KIND } from "@/lib/sync/kinds";
+import { CHARACTER_KIND, SPELL_KIND } from "@/lib/sync/kinds";
 import {
   useActivityLogRepository,
   useCharacterRepository,
@@ -55,6 +55,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     () =>
       remoteChanges.subscribe((kind) => {
         if (kind === CHARACTER_KIND) void stores.characterStore.getState().refresh();
+        if (kind === SPELL_KIND) void stores.spellStore.getState().refresh();
       }),
     [remoteChanges, stores],
   );

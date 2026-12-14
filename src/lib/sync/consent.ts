@@ -1,45 +1,69 @@
 import type { LocalDocuments, SyncedDocument } from "./documents";
+import type { DocumentKind } from "./kinds";
 
 /**
  * L'accord du joueur avant le premier envoi d'un appareil vers un compte (docs/adr/0075, #242).
- * Gardé sur l'appareil, par compte : se reconnecter au même compte ne redemande rien.
+ * Gardé sur l'appareil, par compte : se reconnecter au même compte ne redemande rien. Il vaut pour
+ * les sortes que l'application synchronisait alors, pas pour celles ajoutées depuis
+ * (docs/adr/0079).
  */
 export interface ConsentStore {
-  hasConsent(userId: string): Promise<boolean>;
-  grantConsent(userId: string): Promise<void>;
-  /** Un autre compte a déjà reçu l'accord sur cet appareil : ses fiches peuvent y être restées. */
+  /** Les sortes que l'accord couvre ; vide quand ce compte n'a jamais répondu sur cet appareil. */
+  consentedKinds(userId: string): Promise<ReadonlySet<string>>;
+  /** Retient l'accord pour ces sortes, en plus de celles déjà couvertes. */
+  grantConsent(userId: string, kinds: readonly DocumentKind[]): Promise<void>;
+  /** Un autre compte a déjà reçu l'accord sur cet appareil : ses documents peuvent y être restés. */
   consentedByOtherAccount(userId: string): Promise<boolean>;
 }
 
-export type ConsentCheck =
-  | { status: "granted" }
-  | {
-      status: "needed";
-      /** Fiches de l'appareil que le premier envoi emporterait, supprimées non comptées. */
-      localCount: number;
-      /** L'appareil a déjà servi avec un autre compte : ses fiches s'ajouteraient à celui-ci. */
-      otherAccount: boolean;
-    };
+/** Les documents de l'appareil qu'un envoi emporterait, par sorte. */
+export type LocalCounts = Partial<Record<DocumentKind, number>>;
+
+export interface ConsentRequest {
+  /**
+   * Par sorte en attente d'accord et présente sur l'appareil, le nombre de documents visibles : 0
+   * quand il ne reste que des suppressions, ou que le stockage ne se lit pas.
+   */
+  localCounts: LocalCounts;
+  /** Ce compte synchronise déjà d'autres sortes sur cet appareil : la question les complète. */
+  alreadySyncing: boolean;
+  /** L'appareil a déjà servi avec un autre compte : son contenu s'ajouterait à celui-ci. */
+  otherAccount: boolean;
+}
+
+export type ConsentCheck = { status: "granted" } | ({ status: "needed" } & ConsentRequest);
 
 /**
- * Faut-il demander avant d'envoyer ? Jamais pour un appareil vide, ni pour un compte qui a déjà
- * répondu. Une fiche supprimée compte : sa suppression partirait aussi. Un stockage illisible
- * aussi, puisqu'on ne sait pas ce qu'il contient.
+ * Faut-il demander avant d'envoyer ? Jamais pour une sorte absente de l'appareil, ni pour une sorte
+ * que l'accord couvre déjà. Un document supprimé compte : sa suppression partirait aussi. Un stockage
+ * illisible aussi, puisqu'on ne sait pas ce qu'il contient.
  */
 export async function checkConsent(
   consent: ConsentStore,
-  local: LocalDocuments<SyncedDocument>,
+  kinds: readonly { kind: DocumentKind; local: LocalDocuments<SyncedDocument> }[],
   userId: string,
 ): Promise<ConsentCheck> {
-  if (await consent.hasConsent(userId)) return { status: "granted" };
-  const { documents, readable } = await local.inspectAll();
-  if (readable && documents.length === 0) {
-    await consent.grantConsent(userId);
+  const consented = await consent.consentedKinds(userId);
+  const missing = kinds.filter(({ kind }) => !consented.has(kind));
+  if (missing.length === 0) return { status: "granted" };
+
+  const localCounts: LocalCounts = {};
+  for (const { kind, local } of missing) {
+    const { documents, readable } = await local.inspectAll();
+    if (readable && documents.length === 0) continue;
+    localCounts[kind] = documents.filter((document) => document.deletedAt === undefined).length;
+  }
+  if (Object.keys(localCounts).length === 0) {
+    await consent.grantConsent(
+      userId,
+      missing.map(({ kind }) => kind),
+    );
     return { status: "granted" };
   }
   return {
     status: "needed",
-    localCount: documents.filter((document) => document.deletedAt === undefined).length,
+    localCounts,
+    alreadySyncing: consented.size > 0,
     otherAccount: await consent.consentedByOtherAccount(userId),
   };
 }

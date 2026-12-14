@@ -1,16 +1,17 @@
 import type { Character } from "@/domain/character";
 import type { AuthService, AuthSession, AuthUser } from "@/lib/auth/auth-service";
 import { characterSyncKind } from "./character-sync";
-import { checkConsent, type ConsentStore } from "./consent";
-import type { LocalDocuments } from "./documents";
+import { checkConsent, type ConsentRequest, type ConsentStore } from "./consent";
+import type { LocalDocuments, SyncedDocument } from "./documents";
 import type { RemoteDocumentStore } from "./remote";
+import { spellSyncKind, type SyncedSpell } from "./spell-sync";
 import {
   startSync,
   type StartSyncOptions,
   type SyncEnvironment,
   type SyncRuntime,
 } from "./start-sync";
-import type { SyncResult } from "./sync";
+import type { SyncKind, SyncResult } from "./sync";
 import type { SyncState } from "./sync-controller";
 import type { SyncStateStore } from "./sync-state";
 
@@ -19,13 +20,22 @@ export type AccountState =
   | { status: "unavailable" }
   | { status: "loading" }
   | { status: "signed-out" }
-  /** Connecté, mais l'appareil a des fiches : rien ne part ni n'arrive avant la réponse (#242). */
-  | { status: "consent"; user: AuthUser; localCount: number; otherAccount: boolean }
+  /**
+   * Connecté, mais l'appareil a des documents que l'accord ne couvre pas : rien ne part ni n'arrive
+   * avant la réponse (#242), même pour une sorte déjà synchronisée (docs/adr/0079).
+   */
+  | ({ status: "consent"; user: AuthUser } & ConsentRequest)
   | { status: "signed-in"; user: AuthUser; sync: SyncState<SyncResult> };
+
+/** Les documents d'une sorte sur l'appareil, et de quoi savoir quand ils changent. */
+type WatchedDocuments<T extends SyncedDocument> = LocalDocuments<T> & {
+  onLocalWrite(listener: () => void): () => void;
+};
 
 export interface AccountSyncDeps {
   auth: AuthService;
-  characters: LocalDocuments<Character> & { onLocalWrite(listener: () => void): () => void };
+  characters: WatchedDocuments<Character>;
+  spells: WatchedDocuments<SyncedSpell>;
   state: SyncStateStore & ConsentStore;
   makeRemote: (userId: string) => RemoteDocumentStore;
   env: SyncEnvironment;
@@ -41,6 +51,8 @@ export interface AccountSyncDeps {
  */
 export class AccountSync {
   private readonly deps: AccountSyncDeps;
+  /** Les personnages d'abord : ce sont eux que le joueur attend sur un appareil neuf. */
+  private readonly kinds: readonly SyncKind<SyncedDocument>[];
   private state: AccountState = { status: "loading" };
   private readonly listeners = new Set<() => void>();
   private runtime: SyncRuntime | null = null;
@@ -51,6 +63,7 @@ export class AccountSync {
 
   constructor(deps: AccountSyncDeps) {
     this.deps = deps;
+    this.kinds = [characterSyncKind(deps.characters), spellSyncKind(deps.spells)];
   }
 
   getState = (): AccountState => this.state;
@@ -108,28 +121,25 @@ export class AccountSync {
     this.currentUserId = user.id;
     this.stopRuntime();
 
-    const check = await checkConsent(this.deps.state, this.deps.characters, user.id);
+    const check = await checkConsent(this.deps.state, this.kinds, user.id);
     if (generation !== this.generation) return;
     if (check.status === "needed") {
-      this.setState({
-        status: "consent",
-        user,
-        localCount: check.localCount,
-        otherAccount: check.otherAccount,
-      });
+      this.setState({ ...check, status: "consent", user });
       return;
     }
     this.startRuntime(user);
   }
 
   private startRuntime(user: AuthUser) {
-    const { characters, state, makeRemote, env, onRemoteChange, controller } = this.deps;
+    const { characters, spells, state, makeRemote, env, onRemoteChange, controller } = this.deps;
     const runtime = startSync({
       userId: user.id,
       remote: makeRemote(user.id),
       state,
-      kinds: [characterSyncKind(characters)],
-      localWrites: [(listener) => characters.onLocalWrite(listener)],
+      kinds: this.kinds,
+      localWrites: [characters, spells].map(
+        (documents) => (listener: () => void) => documents.onLocalWrite(listener),
+      ),
       env,
       onRemoteChange,
       controller,
@@ -150,11 +160,14 @@ export class AccountSync {
 
   // --- Actions du joueur -----------------------------------------------------------------------
 
-  /** « Envoyer mes personnages » : retient l'accord pour ce compte, puis met la synchronisation en marche. */
+  /** « Envoyer à mon compte » : retient l'accord pour ce compte, puis met la synchronisation en marche. */
   grantConsent = async (): Promise<void> => {
     if (this.state.status !== "consent") return;
     const { user } = this.state;
-    await this.deps.state.grantConsent(user.id);
+    await this.deps.state.grantConsent(
+      user.id,
+      this.kinds.map(({ kind }) => kind),
+    );
     if (this.currentUserId !== user.id || this.state.status !== "consent") return;
     this.startRuntime(user);
   };
