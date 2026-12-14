@@ -38,6 +38,7 @@ describe("AccountLink", () => {
         status: "consent",
         user: SYNC_USER,
         localCounts: { spell: 1 },
+        deletedCounts: {},
         unreadable: [],
         alreadySyncing: true,
         otherAccount: false,

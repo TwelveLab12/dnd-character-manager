@@ -74,7 +74,7 @@ test.describe("synchronisation entre deux appareils", { tag: "@supabase" }, () =
       await signInWithCode(a, stack, email);
       const consent = a.getByRole("heading", {
         level: 2,
-        name: "Envoyer les données de cet appareil ?",
+        name: "Réunir cet appareil et votre compte ?",
       });
       await expect(consent).toBeFocused();
       await expect(
@@ -102,7 +102,7 @@ test.describe("synchronisation entre deux appareils", { tag: "@supabase" }, () =
       ).toBeLessThanOrEqual(0);
       await a.setViewportSize({ width: 1280, height: 720 });
       await pending.click();
-      await a.getByRole("button", { name: "Envoyer à mon compte" }).click();
+      await a.getByRole("button", { name: "Réunir avec mon compte" }).click();
       await expect(a.getByRole("heading", { level: 2, name: "Connecté" })).toBeFocused();
       // Le premier envoi peut durer : sa fin s'annonce (WCAG 4.1.3).
       await expect(a.getByRole("status").filter({ hasText: /\S/ })).toHaveText(
@@ -144,6 +144,56 @@ test.describe("synchronisation entre deux appareils", { tag: "@supabase" }, () =
     }
   });
 
+  test("un appareil connecté avant les sorts les réunit avec le compte, et l'écran tient à 320 px", async ({
+    browser,
+    baseURL,
+  }) => {
+    const email = await createAccount(stack, "spells-consent");
+    const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
+    try {
+      const page = await context.newPage();
+      await page.goto("/?demo=1");
+      await expect(page.getByRole("link", { name: /^Modifier / }).first()).toBeVisible();
+      await page.goto(await generateSignInLink(stack, email, new URL("/account", baseURL).href));
+      await page.getByRole("button", { name: "Réunir avec mon compte" }).click();
+      await expectSynced(page);
+
+      // L'accord tel que le gardait la version d'avant les sorts (docs/adr/0079), et un sort supprimé
+      // depuis : la question revient, pour les sorts seulement.
+      await page.evaluate(() => {
+        const read = (key: string) => JSON.parse(localStorage.getItem(key) ?? "null");
+        const sync = read("dnd-character-manager:v1:sync");
+        for (const account of Object.values<{ consentedKinds?: string[] }>(sync.data.accounts)) {
+          delete account.consentedKinds;
+        }
+        localStorage.setItem("dnd-character-manager:v1:sync", JSON.stringify(sync));
+        const spells = read("dnd-character-manager:v1:spells");
+        const at = new Date().toISOString();
+        Object.assign(spells.data[0], { updatedAt: at, deletedAt: at });
+        localStorage.setItem("dnd-character-manager:v1:spells", JSON.stringify(spells));
+      });
+      await page.reload();
+      await expect(page.getByText(/^Cet appareil contient \d+ sorts\./)).toBeVisible();
+      await expect(
+        page.getByText(/^Sur cet appareil, un sort a été supprimé : il le sera aussi/),
+      ).toBeVisible();
+
+      // Tout tient à 320 px sans faire défiler la page (WCAG 1.4.10).
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      ).toBeLessThanOrEqual(0);
+      const axe = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+      expect(axe.violations.map((violation) => violation.id)).toEqual([]);
+
+      await page.getByRole("button", { name: "Réunir avec mon compte" }).click();
+      await expectSynced(page);
+    } finally {
+      await context.close();
+    }
+  });
+
   test("un personnage reçu retrouve ses sorts ; un sort importé puis supprimé suit", async ({
     browser,
     baseURL,
@@ -166,7 +216,7 @@ test.describe("synchronisation entre deux appareils", { tag: "@supabase" }, () =
       await a.goto("/?demo=1");
       await expect(a.getByRole("link", { name: `Modifier ${caster.name}` })).toBeVisible();
       await a.goto(await generateSignInLink(stack, email, new URL("/account", baseURL).href));
-      await a.getByRole("button", { name: "Envoyer à mon compte" }).click();
+      await a.getByRole("button", { name: "Réunir avec mon compte" }).click();
       await expectSynced(a);
 
       // Second appareil, vide : la fiche reçue montre ses sorts, la bibliothèque les a tous.

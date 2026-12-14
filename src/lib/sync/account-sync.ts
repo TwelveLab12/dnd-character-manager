@@ -160,7 +160,7 @@ export class AccountSync {
 
   // --- Actions du joueur -----------------------------------------------------------------------
 
-  /** « Envoyer à mon compte » : retient l'accord pour ce compte, puis met la synchronisation en marche. */
+  /** « Réunir avec mon compte » : retient l'accord pour ce compte, puis met la synchronisation en marche. */
   grantConsent = async (): Promise<void> => {
     if (this.state.status !== "consent") return;
     const { user } = this.state;

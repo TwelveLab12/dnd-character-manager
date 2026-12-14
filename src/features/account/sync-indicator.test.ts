@@ -35,6 +35,7 @@ describe("syncIndicator", () => {
         status: "consent",
         user,
         localCounts: { character: 2 },
+        deletedCounts: {},
         unreadable: [],
         alreadySyncing: false,
         otherAccount: false,

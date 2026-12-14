@@ -90,11 +90,11 @@ describe("AccountPage : accord à la première connexion (#242)", () => {
     await addCharacters("Yomi", "Murrik");
     const { server, user } = renderPage();
 
-    await screen.findByRole("heading", { level: 2, name: "Envoyer les données de cet appareil ?" });
+    await screen.findByRole("heading", { level: 2, name: "Réunir cet appareil et votre compte ?" });
     expect(screen.getByText(/Cet appareil contient 2 personnages\./)).toBeInTheDocument();
     expect(server.makeRemote).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Envoyer à mon compte" }));
+    await user.click(screen.getByRole("button", { name: "Réunir avec mon compte" }));
 
     const heading = await screen.findByRole("heading", { level: 2, name: "Connecté" });
     expect(heading).toHaveFocus();
@@ -118,7 +118,8 @@ describe("AccountPage : accord à la première connexion (#242)", () => {
     const { container, server, state, user } = renderPage();
 
     expect(await screen.findByText(/Cet appareil contient un sort\./)).toBeInTheDocument();
-    expect(screen.getByText(/est en pause .* y compris pour vos personnages\./)).toBeVisible();
+    expect(screen.getByText(/est en pause, y compris pour vos personnages\./)).toBeVisible();
+    expect(screen.getByText(/^Si un sort diffère d'un côté à l'autre/)).toBeVisible();
     // Refuser arrête aussi ce qui marchait déjà : le bouton et sa description le disent.
     expect(
       screen.getByRole("button", { name: "Arrêter la synchronisation de cet appareil" }),
@@ -126,7 +127,7 @@ describe("AccountPage : accord à la première connexion (#242)", () => {
     expect(await a11yViolations(container)).toEqual([]);
     expect(server.makeRemote).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Envoyer à mon compte" }));
+    await user.click(screen.getByRole("button", { name: "Réunir avec mon compte" }));
     expect(await screen.findByRole("heading", { level: 2, name: "Connecté" })).toHaveFocus();
     await waitFor(() => expect(server.pushed.sort()).toEqual(["Soin", "Yomi"]));
     expect(await state.consentedKinds(USER_ID)).toEqual(new Set(["character", "spell"]));
@@ -158,7 +159,7 @@ describe("AccountPage : accord à la première connexion (#242)", () => {
     expect(warning.closest("p")).toHaveTextContent(/^Attention : cet appareil/);
     // Le bouton annonce ce qu'il envoie, et l'avertissement (RGAA 11.9).
     expect(
-      screen.getByRole("button", { name: "Envoyer à mon compte" }),
+      screen.getByRole("button", { name: "Réunir avec mon compte" }),
     ).toHaveAccessibleDescription(
       /^Cet appareil contient un personnage\. .* Attention : cet appareil a déjà été synchronisé/,
     );
@@ -174,7 +175,7 @@ describe("AccountPage : accord à la première connexion (#242)", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Déconnexion…");
     expect(decline).toHaveAttribute("aria-disabled", "true");
     expect(decline).toHaveFocus();
-    expect(screen.getByRole("button", { name: "Envoyer à mon compte" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Réunir avec mon compte" })).toHaveAttribute(
       "aria-disabled",
       "true",
     );
@@ -183,16 +184,60 @@ describe("AccountPage : accord à la première connexion (#242)", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "Se connecter" })).toHaveFocus();
   });
 
-  it("ne promet pas de retrouver du contenu quand l'appareil ne garde que des suppressions", async () => {
+  it("dit que les contenus sont réunis, et quelle version est gardée (#254)", async () => {
+    await addCharacters("Yomi");
+    await addSpells("Soin");
+    renderPage();
+
+    expect(
+      await screen.findByText(/Ce contenu sera réuni avec celui de votre compte/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Si un personnage ou un sort diffère d'un côté à l'autre, la version modifiée en dernier est gardée ; dans le doute, celle du compte.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/supprimé/)).not.toBeInTheDocument();
+  });
+
+  it("annonce les suppressions qui partiront, même quand il reste des sorts (#254)", async () => {
+    await addCharacters("Yomi");
+    await addSpells("Soin", "Aide", "Lueur");
+    const spells = new LocalStorageSpellRepository();
+    await spells.delete("Aide");
+    await spells.delete("Lueur");
+    const { container } = renderPage();
+
+    expect(
+      await screen.findByText(
+        "Sur cet appareil, 2 sorts ont été supprimés : ils le seront aussi sur votre compte et vos autres appareils, sauf s'ils y ont été modifiés depuis.",
+      ),
+    ).toBeInTheDocument();
+    // Le bouton annonce aussi les suppressions qu'il envoie (RGAA 11.9).
+    expect(
+      screen.getByRole("button", { name: "Réunir avec mon compte" }),
+    ).toHaveAccessibleDescription(
+      /^Cet appareil contient un personnage et un sort\. .* Sur cet appareil, 2 sorts ont été supprimés/,
+    );
+    expect(await a11yViolations(container)).toEqual([]);
+  });
+
+  it("ne promet pas de réunir du contenu quand l'appareil ne garde que des suppressions", async () => {
     await addCharacters("Yomi");
     await new LocalStorageCharacterRepository().delete("Yomi");
     renderPage();
 
     expect(
-      await screen.findByText(/les personnages ont été supprimés : leur suppression sera envoyée/),
+      await screen.findByText(/un personnage a été supprimé : il le sera aussi sur votre compte/),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/se retrouve sur vos autres appareils/)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Synchroniser cet appareil" })).toBeInTheDocument();
+    expect(screen.queryByText(/sera réuni/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/diffère d'un côté à l'autre/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Synchroniser cet appareil" }),
+    ).toHaveAccessibleDescription(/^Sur cet appareil, un personnage a été supprimé/);
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Synchroniser cet appareil ?" }),
+    ).toBeInTheDocument();
   });
 
   it("dit qu'une sorte ne se lit pas, sans la donner pour supprimée", async () => {
@@ -201,10 +246,38 @@ describe("AccountPage : accord à la première connexion (#242)", () => {
     renderPage();
     expect(
       await screen.findByText(
-        /contient un personnage\. .* les sorts ne se lisent pas : ils ne seront pas envoyés\./,
+        /contient un personnage\. .* les sorts ne se lisent pas : ils ne seront ni envoyés ni reçus\./,
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/supprimés/)).not.toBeInTheDocument();
+  });
+
+  it("décrit le bouton même quand l'appareil n'a qu'un stockage illisible", async () => {
+    window.localStorage.setItem("dnd-character-manager:v1:spells", "{cassé");
+    renderPage();
+    expect(
+      await screen.findByRole("button", { name: "Synchroniser cet appareil" }),
+    ).toHaveAccessibleDescription(/^Sur cet appareil, les sorts ne se lisent pas/);
+  });
+
+  it("annonce l'attente pendant l'accord (RGAA 7.5)", async () => {
+    await addCharacters("Yomi");
+    const { state, user } = renderPage();
+    const merge = await screen.findByRole("button", { name: "Réunir avec mon compte" });
+    let release = () => {};
+    const grant = state.grantConsent.bind(state);
+    vi.spyOn(state, "grantConsent").mockImplementation(async (...args) => {
+      await new Promise<void>((resolve) => (release = resolve));
+      return grant(...args);
+    });
+
+    await user.click(merge);
+    expect(screen.getByRole("status")).toHaveTextContent("Synchronisation en cours…");
+    expect(merge).toHaveAttribute("aria-disabled", "true");
+    expect(merge).toHaveFocus();
+
+    release();
+    expect(await screen.findByRole("heading", { level: 2, name: "Connecté" })).toHaveFocus();
   });
 
   it("« Exporter tout d'abord » télécharge la sauvegarde complète, sans rien envoyer", async () => {
@@ -219,7 +292,7 @@ describe("AccountPage : accord à la première connexion (#242)", () => {
     expect(content).toContain('"Yomi"');
     expect(server.makeRemote).not.toHaveBeenCalled();
     expect(
-      screen.getByRole("heading", { level: 2, name: "Envoyer les données de cet appareil ?" }),
+      screen.getByRole("heading", { level: 2, name: "Réunir cet appareil et votre compte ?" }),
     ).toBeInTheDocument();
   });
 
@@ -235,13 +308,13 @@ describe("AccountPage : accord à la première connexion (#242)", () => {
     const { container, server, user } = renderPage();
     const heading = await screen.findByRole("heading", {
       level: 2,
-      name: "Envoyer les données de cet appareil ?",
+      name: "Réunir cet appareil et votre compte ?",
     });
     expect(await a11yViolations(container)).toEqual([]);
 
     heading.focus();
     await user.tab();
-    expect(screen.getByRole("button", { name: "Envoyer à mon compte" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Réunir avec mon compte" })).toHaveFocus();
     await user.keyboard("{Enter}");
 
     await screen.findByRole("heading", { level: 2, name: "Connecté" });
