@@ -3,9 +3,9 @@
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { countOf } from "@/features/shared/document-labels";
 import type { SyncResult } from "@/lib/sync/sync";
 import type { SyncState } from "@/lib/sync/sync-controller";
-import { countOf } from "./document-labels";
 import { WAITING } from "./pending";
 import { SyncIcon } from "./sync-icon";
 import {
@@ -21,7 +21,7 @@ function statusSentence(indicator: SyncIndicator): string {
     case "synced":
       return "Vos personnages et vos sorts sont synchronisés avec ce compte.";
     case "skipped":
-      return "Vos autres personnages et sorts sont synchronisés avec ce compte.";
+      return "Tout est synchronisé avec ce compte, sauf les éléments ci-dessous.";
     case "syncing":
     case "consent":
       return "Synchronisation en cours…";
@@ -60,13 +60,15 @@ function sameDay(a: Date, b: Date) {
   return a.toDateString() === b.toDateString();
 }
 
-function LastSync({ at, now }: { at: Date; now: Date }) {
+/** Après un échec, « complète » : une partie a pu passer depuis (les personnages, sans les sorts). */
+function LastSync({ at, now, failed }: { at: Date; now: Date; failed: boolean }) {
   const when = sameDay(at, now)
     ? `aujourd'hui à ${TIME.format(at)}`
     : `le ${DATE.format(at)} à ${TIME.format(at)}`;
   return (
     <p className="text-sm text-muted-foreground">
-      Dernière synchronisation : <time dateTime={at.toISOString()}>{when}</time>.
+      {failed ? "Dernière synchronisation complète" : "Dernière synchronisation"} :{" "}
+      <time dateTime={at.toISOString()}>{when}</time>.
     </p>
   );
 }
@@ -77,7 +79,7 @@ function manualOutcome(indicator: SyncIndicator): string {
     case "synced":
       return "Synchronisation terminée.";
     case "skipped":
-      return "Synchronisation terminée, des personnages ou des sorts restent écartés.";
+      return "Synchronisation terminée, sauf pour certains éléments.";
     default:
       return statusSentence(indicator);
   }
@@ -138,7 +140,9 @@ export function SyncDetails({
           ))}
         </ul>
       )}
-      {sync.lastSyncedAt && <LastSync at={sync.lastSyncedAt} now={now} />}
+      {sync.lastSyncedAt && (
+        <LastSync at={sync.lastSyncedAt} now={now} failed={indicator.status === "error"} />
+      )}
       <Button
         type="button"
         variant="outline"

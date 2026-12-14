@@ -105,7 +105,7 @@ function viewOf(account: AccountState, session: SessionState): View {
 
 const SECTION_TITLES: Record<Exclude<View["status"], "loading">, string> = {
   "signed-out": "Se connecter",
-  consent: "Données de cet appareil",
+  consent: "Envoyer les données de cet appareil ?",
   "signed-in": "Connecté",
 };
 
@@ -167,6 +167,7 @@ export function AccountPage({ auth: injected }: { auth?: AuthService | null }) {
             <ConsentPrompt
               user={view.user}
               localCounts={view.localCounts}
+              unreadable={view.unreadable}
               alreadySyncing={view.alreadySyncing}
               otherAccount={view.otherAccount}
               onSend={account.grantConsent}

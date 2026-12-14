@@ -5,18 +5,26 @@ import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { downloadJson, exportBackupToJson } from "@/import-export/exporter";
 import type { AuthUser } from "@/lib/auth";
-import type { ConsentRequest, LocalCounts } from "@/lib/sync/consent";
+import { contentOf, kindsOf } from "@/features/shared/document-labels";
+import type { ConsentRequest } from "@/lib/sync/consent";
 import { useCharacterRepository, useSpellRepository } from "@/repositories/repository-provider";
 import { authErrorMessage } from "./auth-error-message";
-import { contentOf, kindsOf } from "./document-labels";
 import { PendingIcon, WAITING } from "./pending";
 
 /** Ce que l'envoi emporte, et ce qu'il devient. */
-function contentSentence(localCounts: LocalCounts): string {
+function contentSentences({ localCounts, unreadable }: ConsentRequest): string {
   const content = contentOf(localCounts);
-  return content === null
-    ? `Sur cet appareil, ${kindsOf(localCounts)} ont été supprimés : leur suppression sera envoyée à ce compte.`
-    : `Cet appareil contient ${content}. Une fois sur ce compte, ce contenu se retrouve sur vos autres appareils.`;
+  const deleted = kindsOf((kind) => localCounts[kind] === 0);
+  const broken = kindsOf((kind) => unreadable.includes(kind));
+  return [
+    content &&
+      `Cet appareil contient ${content}. Une fois sur ce compte, ce contenu se retrouve sur vos autres appareils.`,
+    deleted &&
+      `Sur cet appareil, ${deleted} ont été supprimés : leur suppression sera envoyée à ce compte.`,
+    broken && `Sur cet appareil, ${broken} ne se lisent pas : ils ne seront pas envoyés.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 const BUSY = { send: "Envoi en cours…", decline: "Déconnexion…" } as const;
@@ -62,16 +70,12 @@ interface ConsentPromptProps extends ConsentRequest {
  * connecté, pour ses sorts : le premier accord les excluait (docs/adr/0079). Le titre de la section
  * est posé par la page.
  */
-export function ConsentPrompt({
-  user,
-  localCounts,
-  alreadySyncing,
-  otherAccount,
-  onSend,
-  onDecline,
-}: ConsentPromptProps) {
+export function ConsentPrompt({ user, onSend, onDecline, ...request }: ConsentPromptProps) {
+  const { localCounts, alreadySyncing, otherAccount } = request;
   const [pending, setPending] = useState<keyof typeof BUSY | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const contentId = useId();
+  const otherAccountId = useId();
   const declineHelpId = useId();
 
   async function run(kind: keyof typeof BUSY, action: () => Promise<void>) {
@@ -95,17 +99,16 @@ export function ConsentPrompt({
       </p>
       {alreadySyncing && (
         <p>
-          Ce compte synchronise déjà vos personnages. Il peut maintenant garder aussi vos sorts.
+          La synchronisation est en pause en attendant votre réponse, y compris pour vos
+          personnages. Voulez-vous envoyer aussi vos sorts à ce compte ?
         </p>
       )}
       <p>
-        {contentSentence(localCounts)}{" "}
-        {alreadySyncing
-          ? "En attendant votre réponse, rien n’est envoyé ni reçu, vos personnages compris."
-          : "Rien n’est envoyé avant votre réponse."}
+        <span id={contentId}>{contentSentences(request)}</span>
+        {!alreadySyncing && " Rien n’est envoyé avant votre réponse."}
       </p>
       {otherAccount && (
-        <p className="flex items-start gap-2 rounded-md border p-3">
+        <p id={otherAccountId} className="flex items-start gap-2 rounded-md border p-3">
           <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
           <span>
             <strong className="font-semibold">Attention :</strong> cet appareil a déjà été
@@ -122,6 +125,7 @@ export function ConsentPrompt({
           type="button"
           className={WAITING}
           aria-disabled={pending !== null}
+          aria-describedby={otherAccount ? `${contentId} ${otherAccountId}` : contentId}
           onClick={() => void run("send", onSend)}
         >
           {pending === "send" ? <PendingIcon visible /> : <CloudUpload aria-hidden />}
@@ -140,10 +144,14 @@ export function ConsentPrompt({
           onClick={() => void run("decline", onDecline)}
         >
           {pending === "decline" ? <PendingIcon visible /> : <LogOut aria-hidden />}
-          Ne pas synchroniser cet appareil
+          {alreadySyncing
+            ? "Arrêter la synchronisation de cet appareil"
+            : "Ne pas synchroniser cet appareil"}
         </Button>
         <p id={declineHelpId} className="text-sm text-muted-foreground">
-          Vous serez déconnecté ; vos personnages et vos sorts restent sur cet appareil.
+          {alreadySyncing
+            ? "Vous serez déconnecté : vos personnages ne se synchroniseront plus non plus. Tout reste sur cet appareil."
+            : "Vous serez déconnecté ; vos personnages et vos sorts restent sur cet appareil."}
         </p>
       </div>
 

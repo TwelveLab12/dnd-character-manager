@@ -52,6 +52,8 @@ describe("SyncDetails", () => {
         "La synchronisation a échoué : le serveur ne répond pas. Nouvel essai automatique.",
       ),
     ).toBeInTheDocument();
+    // Une partie a pu passer depuis : la date est celle de la dernière passe complète.
+    expect(screen.getByText(/^Dernière synchronisation complète :/)).toBeInTheDocument();
   });
 
   it("liste les documents écartés, par sorte, et ce qu'ils deviennent", () => {
@@ -59,7 +61,7 @@ describe("SyncDetails", () => {
       lastResult: syncResult({ character: { invalid: 1, rejected: 2 }, spell: { rejected: 1 } }),
     });
     expect(
-      screen.getByText("Vos autres personnages et sorts sont synchronisés avec ce compte."),
+      screen.getByText("Tout est synchronisé avec ce compte, sauf les éléments ci-dessous."),
     ).toBeInTheDocument();
     const items = screen.getAllByRole("listitem").map((item) => item.textContent);
     expect(items).toEqual([
@@ -107,7 +109,7 @@ describe("SyncDetails", () => {
     act(() => rerender({ status: "syncing" }));
     act(() => rerender(skipped));
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Synchronisation terminée, des personnages ou des sorts restent écartés.",
+      "Synchronisation terminée, sauf pour certains éléments.",
     );
   });
 

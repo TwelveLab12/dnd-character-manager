@@ -35,6 +35,7 @@ describe("syncIndicator", () => {
         status: "consent",
         user,
         localCounts: { character: 2 },
+        unreadable: [],
         alreadySyncing: false,
         otherAccount: false,
       }),
@@ -87,7 +88,9 @@ describe("syncErrorMessage", () => {
       retrying: false,
     });
     expect(syncErrorMessage(new LocalStorageUnreadableError("spell"))).toEqual({
-      message: expect.stringMatching(/^les sorts .* Vos personnages, eux, sont synchronisés\.$/),
+      message: expect.stringMatching(
+        /^les sorts .* La synchronisation de vos personnages, elle, continue\.$/,
+      ),
       retrying: false,
     });
   });
@@ -119,10 +122,33 @@ describe("advanceAnnouncer", () => {
     });
   });
 
-  it("annonce des personnages écartés", () => {
+  it("annonce des éléments écartés", () => {
     expect(run("syncing", "skipped")).toMatchObject({
-      text: expect.stringContaining("écartés"),
+      text: expect.stringContaining("sauf pour certains éléments"),
     });
+  });
+
+  it("annonce l'attente de l'accord, sauf sur la page Compte où le focus va à la question", () => {
+    expect(run("consent")).toMatchObject({
+      text: "Synchronisation en attente de votre accord. Le détail est sur la page Compte.",
+      urgent: false,
+    });
+    expect(
+      advanceAnnouncer(INITIAL_ANNOUNCER, "consent", { onAccountPage: true }).announcement,
+    ).toBeNull();
+  });
+
+  it("annonce la fin de l'envoi qui suit l'accord : il peut durer (RGAA 7.5)", () => {
+    // L'attente n'est plus vraie dès la réponse.
+    expect(run("consent", "syncing")).toMatchObject({ text: "" });
+    expect(run("consent", "syncing", "synced")).toMatchObject({
+      text: "Vos personnages et vos sorts sont synchronisés avec ce compte.",
+      urgent: false,
+    });
+    // Les passes suivantes restent muettes : l'annonce ne change pas.
+    expect(run("consent", "syncing", "synced", "syncing", "synced")).toEqual(
+      run("consent", "syncing", "synced"),
+    );
   });
 
   it("retire une annonce devenue fausse, en gardant son compte", () => {

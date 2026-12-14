@@ -22,9 +22,11 @@ export type LocalCounts = Partial<Record<DocumentKind, number>>;
 export interface ConsentRequest {
   /**
    * Par sorte en attente d'accord et présente sur l'appareil, le nombre de documents visibles : 0
-   * quand il ne reste que des suppressions, ou que le stockage ne se lit pas.
+   * quand il ne reste que des suppressions.
    */
   localCounts: LocalCounts;
+  /** Les sortes en attente d'accord dont le stockage ne se lit pas : elles ne partiraient pas. */
+  unreadable: readonly DocumentKind[];
   /** Ce compte synchronise déjà d'autres sortes sur cet appareil : la question les complète. */
   alreadySyncing: boolean;
   /** L'appareil a déjà servi avec un autre compte : son contenu s'ajouterait à celui-ci. */
@@ -48,12 +50,15 @@ export async function checkConsent(
   if (missing.length === 0) return { status: "granted" };
 
   const localCounts: LocalCounts = {};
+  const unreadable: DocumentKind[] = [];
   for (const { kind, local } of missing) {
     const { documents, readable } = await local.inspectAll();
-    if (readable && documents.length === 0) continue;
-    localCounts[kind] = documents.filter((document) => document.deletedAt === undefined).length;
+    if (!readable) unreadable.push(kind);
+    else if (documents.length > 0) {
+      localCounts[kind] = documents.filter((document) => document.deletedAt === undefined).length;
+    }
   }
-  if (Object.keys(localCounts).length === 0) {
+  if (Object.keys(localCounts).length + unreadable.length === 0) {
     await consent.grantConsent(
       userId,
       missing.map(({ kind }) => kind),
@@ -63,6 +68,7 @@ export async function checkConsent(
   return {
     status: "needed",
     localCounts,
+    unreadable,
     alreadySyncing: consented.size > 0,
     otherAccount: await consent.consentedByOtherAccount(userId),
   };

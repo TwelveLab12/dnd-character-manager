@@ -57,6 +57,7 @@ describe("checkConsent (#242)", () => {
     expect(await check(ALICE)).toEqual({
       status: "needed",
       localCounts: { character: 1 },
+      unreadable: [],
       alreadySyncing: false,
       otherAccount: false,
     });
@@ -92,6 +93,7 @@ describe("checkConsent (#242)", () => {
     expect(await check(BOB)).toEqual({
       status: "needed",
       localCounts: { character: 1 },
+      unreadable: [],
       alreadySyncing: false,
       otherAccount: true,
     });
@@ -117,6 +119,7 @@ describe("checkConsent (#242)", () => {
       expect(await check(ALICE)).toEqual({
         status: "needed",
         localCounts: { spell: 1 },
+        unreadable: [],
         alreadySyncing: true,
         otherAccount: false,
       });

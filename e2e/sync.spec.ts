@@ -63,7 +63,10 @@ test.describe("synchronisation entre deux appareils", { tag: "@supabase" }, () =
       // La connexion demande l'accord : rien ne part avant.
       await a.getByRole("link", { name: "Compte" }).click();
       await signInWithCode(a, stack, email);
-      const consent = a.getByRole("heading", { level: 2, name: "Données de cet appareil" });
+      const consent = a.getByRole("heading", {
+        level: 2,
+        name: "Envoyer les données de cet appareil ?",
+      });
       await expect(consent).toBeFocused();
       await expect(
         a.getByText(
@@ -78,9 +81,24 @@ test.describe("synchronisation entre deux appareils", { tag: "@supabase" }, () =
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );
       expect(overflow).toBeLessThanOrEqual(0);
+
+      // L'accueil dit aussi que l'accord est attendu, en toutes lettres, et tient à 320 px.
+      await a.getByRole("link", { name: "Mes personnages" }).click();
+      const pending = a.getByRole("link", { name: "Compte (accord attendu)" });
+      await expect(pending.getByText("(accord attendu)")).toBeInViewport();
+      expect(
+        await a.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      ).toBeLessThanOrEqual(0);
       await a.setViewportSize({ width: 1280, height: 720 });
+      await pending.click();
       await a.getByRole("button", { name: "Envoyer à mon compte" }).click();
       await expect(a.getByRole("heading", { level: 2, name: "Connecté" })).toBeFocused();
+      // Le premier envoi peut durer : sa fin s'annonce (WCAG 4.1.3).
+      await expect(a.getByRole("status").filter({ hasText: /\S/ })).toHaveText(
+        /^Vos personnages et vos sorts sont synchronisés avec ce compte\./,
+      );
 
       // Second appareil, vide : connecté par un lien, sans question, il reçoit les personnages
       // du compte.

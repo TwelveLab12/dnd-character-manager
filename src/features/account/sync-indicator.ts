@@ -38,7 +38,7 @@ const UNREADABLE_MESSAGES: Record<DocumentKind, string> = {
   [CHARACTER_KIND]:
     "les personnages de cet appareil ne se lisent pas. Rien n'est envoyé ni reçu, pour ne pas les écraser.",
   [SPELL_KIND]:
-    "les sorts de cet appareil ne se lisent pas. Ils ne sont ni envoyés ni reçus, pour ne pas les écraser. Vos personnages, eux, sont synchronisés.",
+    "les sorts de cet appareil ne se lisent pas. Ils ne sont ni envoyés ni reçus, pour ne pas les écraser. La synchronisation de vos personnages, elle, continue.",
 };
 
 function unreadableKind(error: Error): DocumentKind {
@@ -142,10 +142,22 @@ export function announcementText(
       };
     case "skipped":
       return {
-        text: `Synchronisation faite, mais des personnages ou des sorts sont écartés.${details}`,
+        text: `Synchronisation faite, sauf pour certains éléments.${details}`,
         urgent: false,
       };
+    case "consent":
+      // Sur la page Compte, le focus va déjà au titre de la question.
+      return onAccountPage
+        ? null
+        : { text: `Synchronisation en attente de votre accord.${details}`, urgent: false };
     case "synced":
+      // Le premier envoi peut durer (une bibliothèque de sorts) : on peut fermer l'application.
+      if (settled === "consent") {
+        return {
+          text: "Vos personnages et vos sorts sont synchronisés avec ce compte.",
+          urgent: false,
+        };
+      }
       return settled === "error" || settled === "offline"
         ? { text: "Synchronisation rétablie.", urgent: false }
         : null;
@@ -156,8 +168,9 @@ export function announcementText(
 
 /**
  * Ce qui s'annonce aux lecteurs d'écran, sur toutes les pages (WCAG 4.1.3) : un échec, une coupure,
- * des documents écartés, un rétablissement. Ni chaque passe, ni la connexion. Une annonce devenue
- * fausse est retirée de sa région, où on pourrait encore la lire.
+ * des documents écartés, un rétablissement, l'attente de l'accord et la fin de l'envoi qui le suit.
+ * Ni chaque passe, ni la connexion. Une annonce devenue fausse est retirée de sa région, où on
+ * pourrait encore la lire.
  */
 export function advanceAnnouncer(
   previous: AnnouncerState,
@@ -167,7 +180,10 @@ export function advanceAnnouncer(
   const silent = previous.announcement && { ...previous.announcement, text: "" };
   // Déconnecté : on repart de zéro, la prochaine connexion n'est pas un rétablissement.
   if (status === null) return { status, settled: null, announcement: silent };
-  if (status === "syncing" || status === "consent") return { ...previous, status };
+  if (status === "syncing") {
+    const answered = previous.status === "consent";
+    return { ...previous, status, announcement: answered ? silent : previous.announcement };
+  }
   const next = announcementText(previous.settled, status, options);
   return {
     status,
