@@ -38,7 +38,7 @@ describe("SyncAnnouncer", () => {
 
     act(() => account.set(signedIn({ status: "error", error: new Error("boom") })));
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "La synchronisation de vos personnages a échoué. Le détail est sur la page Compte.",
+      "La synchronisation a échoué. Le détail est sur la page Compte.",
     );
     expect(screen.getByRole("status")).toHaveTextContent("");
   });

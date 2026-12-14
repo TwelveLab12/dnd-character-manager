@@ -10,5 +10,4 @@ export interface SpellRepository {
   /** Insère ou remplace par `id` ; utilisé par le flux d'import (voir docs/adr/0004). */
   upsertMany(spells: Spell[]): Promise<UpsertManyResult>;
   delete(id: string): Promise<void>;
-  clear(): Promise<void>;
 }

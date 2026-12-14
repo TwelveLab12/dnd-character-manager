@@ -1,6 +1,7 @@
 import { getAuthService } from "@/lib/auth";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import type { LocalStorageCharacterRepository } from "@/repositories/local-storage/local-storage-character-repository";
+import type { LocalStorageSpellRepository } from "@/repositories/local-storage/local-storage-spell-repository";
 import { LocalStorageSyncStateStore } from "@/repositories/local-storage/local-storage-sync-state";
 import { AccountSync } from "./account-sync";
 import { browserSyncEnvironment } from "./start-sync";
@@ -13,9 +14,11 @@ import { SupabaseRemoteStore } from "./supabase-remote-store";
  */
 export function createBrowserAccountSync({
   characters,
+  spells,
   onRemoteChange,
 }: {
   characters: LocalStorageCharacterRepository;
+  spells: LocalStorageSpellRepository;
   onRemoteChange: (kind: string) => void;
 }): AccountSync | null {
   // D'abord le service d'authentification : il lit l'adresse d'un lien de connexion avant que le
@@ -26,6 +29,7 @@ export function createBrowserAccountSync({
   return new AccountSync({
     auth,
     characters,
+    spells,
     state: new LocalStorageSyncStateStore(),
     makeRemote: (userId) => new SupabaseRemoteStore(client, userId),
     env: browserSyncEnvironment(),

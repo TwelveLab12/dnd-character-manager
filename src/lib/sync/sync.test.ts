@@ -51,6 +51,7 @@ interface Device {
   storage: MemoryStorage;
   repository: LocalStorageCharacterRepository;
   state: LocalStorageSyncStateStore;
+  now: () => Date;
   /** Règle l'horloge de l'appareil. Celle du serveur (PGlite) reste réelle : figer `Date` la figerait. */
   setClock(iso: string): void;
 }
@@ -62,6 +63,7 @@ function device(): Device {
     storage,
     repository: new LocalStorageCharacterRepository({ storage, now: () => clock }),
     state: new LocalStorageSyncStateStore({ storage }),
+    now: () => clock,
     setClock(iso) {
       clock = new Date(iso);
     },
@@ -85,6 +87,7 @@ function sync(
     state: d.state,
     kinds: [characterSyncKind(d.repository)],
     onRemoteChange: options.onRemoteChange,
+    now: d.now,
   });
 }
 
@@ -405,6 +408,69 @@ describe("envoi ignoré par le serveur (docs/adr/0078)", () => {
     expect(onRemoteChange).toHaveBeenCalledOnce();
     // Convergé : rien ne repart.
     expect(await sync(a)).toMatchObject({ pushed: 0, applied: 0 });
+  });
+});
+
+describe("relecture des dernières écritures du serveur (docs/adr/0079)", () => {
+  const LATER = "2026-12-11T12:00:06.000Z"; // plus de PULL_OVERLAP_MS après NOW
+  const LATER_STILL = "2026-12-11T12:00:12.000Z";
+
+  it("cesse une fois la position stabilisée : un envoi groupé n'est pas relu sans fin", async () => {
+    const a = device();
+    const b = device();
+    for (const id of ["a", "b", "c"]) await a.repository.create(character(id));
+    await sync(a);
+
+    expect(await sync(b)).toMatchObject({ pulled: 3, applied: 3 });
+    // Trop tôt pour conclure : une écriture lente peut encore apparaître.
+    expect(await sync(b)).toMatchObject({ pulled: 3, applied: 0 });
+    b.setClock(LATER);
+    expect(await sync(b)).toMatchObject({ pulled: 3, applied: 0 });
+    expect(await sync(b)).toMatchObject({ pulled: 0 });
+    b.setClock(LATER_STILL);
+    expect(await sync(b)).toMatchObject({ pulled: 0 });
+
+    // Une nouvelle écriture arrive toujours, et la position n'est plus stabilisée.
+    await a.repository.update("a", { ...character("a"), level: 7 });
+    await sync(a);
+    expect(await sync(b)).toMatchObject({ applied: 1 });
+    expect((await b.repository.getById("a"))?.level).toBe(7);
+    expect((await b.state.getCursor(ALICE, CHARACTER_KIND))?.settled).toBeUndefined();
+  });
+
+  it("une écriture lente, apparue derrière la position gardée, arrive avant la stabilisation", async () => {
+    const b = device();
+    await writeOnServer(character("rapide"));
+    await sync(b);
+
+    // Validée après « rapide », mais horodatée une seconde avant : le serveur la date au début de
+    // sa transaction. Le déclencheur, qui pose l'heure, est écarté le temps de la simuler.
+    await server.db.exec("alter table public.documents disable trigger documents_guard");
+    await server.db.query(
+      `insert into public.documents (owner_id, kind, id, data, updated_at, synced_at)
+       select owner_id, kind, 'lente', jsonb_set(data, '{id}', '"lente"'), updated_at,
+         synced_at - interval '1 second'
+       from public.documents where id = 'rapide'`,
+    );
+    await server.db.exec("alter table public.documents enable trigger documents_guard");
+
+    b.setClock(LATER);
+    expect(await sync(b)).toMatchObject({ applied: 1 });
+    expect(await local(b, "lente")).toBeDefined();
+    expect(await sync(b)).toMatchObject({ pulled: 0 });
+  });
+
+  it("stabilise aussi une position gardée par une version précédente de l'application", async () => {
+    const b = device();
+    await writeOnServer(character("yomi"));
+    await sync(b);
+    const { syncedAt, id } = (await b.state.getCursor(ALICE, CHARACTER_KIND))!;
+    await b.state.setCursor(ALICE, CHARACTER_KIND, { syncedAt, id });
+
+    expect(await sync(b)).toMatchObject({ pulled: 1 });
+    b.setClock(LATER);
+    expect(await sync(b)).toMatchObject({ pulled: 1 });
+    expect(await sync(b)).toMatchObject({ pulled: 0 });
   });
 });
 

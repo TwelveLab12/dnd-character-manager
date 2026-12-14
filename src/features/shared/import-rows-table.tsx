@@ -62,14 +62,24 @@ export function countOlderRows(rows: readonly ImportRow<unknown>[] | null): numb
  * `aria-describedby` : l'aperçu n'est pas sur le chemin du clavier, l'avertissement doit être
  * entendu avant l'action (RGAA 7.5, WCAG 3.3.4).
  */
-export function OlderRowsWarning({ id, count }: { id: string; count: number }) {
+export function OlderRowsWarning({
+  id,
+  count,
+  content,
+}: {
+  id: string;
+  count: number;
+  /** Ce que ces versions sont, quand l'import en mélange : « un personnage et 2 sorts ». */
+  content?: string | null;
+}) {
   if (count === 0) return null;
+  const detail = content ? ` (${content})` : "";
   return (
     <p id={id} className="flex items-start gap-1 text-sm">
       <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
       {count === 1
-        ? "1 fiche importée est plus ancienne que celle de cet appareil, qu’elle remplacera."
-        : `${count} fiches importées sont plus anciennes que celles de cet appareil, qu’elles remplaceront.`}
+        ? `1 version importée${detail} est plus ancienne que celle de cet appareil, qu’elle remplacera.`
+        : `${count} versions importées${detail} sont plus anciennes que celles de cet appareil, qu’elles remplaceront.`}
     </p>
   );
 }

@@ -1,12 +1,21 @@
 import { vi } from "vitest";
 import type { AccountState, AccountSync } from "@/lib/sync/account-sync";
-import type { SyncResult } from "@/lib/sync/sync";
+import type { KindResult, SyncResult } from "@/lib/sync/sync";
 import type { SyncState } from "@/lib/sync/sync-controller";
 
 export const SYNC_USER = { id: "u1", email: "joueur@example.com" };
 
-export function syncResult(counts: Partial<SyncResult> = {}): SyncResult {
-  return { pulled: 0, applied: 0, pushed: 0, invalid: 0, rejected: 0, ...counts };
+/** Le résultat d'une passe, à partir du détail par sorte ; le total s'en déduit. */
+export function syncResult(counts: Record<string, Partial<KindResult>> = {}): SyncResult {
+  const empty = (): KindResult => ({ pulled: 0, applied: 0, pushed: 0, invalid: 0, rejected: 0 });
+  const total = empty();
+  const byKind: Record<string, KindResult> = {};
+  for (const [kind, partial] of Object.entries(counts)) {
+    const result = { ...empty(), ...partial };
+    byKind[kind] = result;
+    for (const key of Object.keys(total) as (keyof KindResult)[]) total[key] += result[key];
+  }
+  return { ...total, byKind };
 }
 
 export function syncState(state: Partial<SyncState<SyncResult>> = {}): SyncState<SyncResult> {

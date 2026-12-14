@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { AccountState } from "@/lib/sync/account-sync";
 import type { SyncResult } from "@/lib/sync/sync";
+import { LocalStorageUnreadableError } from "@/lib/sync/sync";
 import type { SyncState } from "@/lib/sync/sync-controller";
+import { syncResult } from "@/test/fake-account-sync";
 import {
   advanceAnnouncer,
   INITIAL_ANNOUNCER,
@@ -12,25 +14,13 @@ import {
 } from "./sync-indicator";
 
 const user = { id: "u1", email: "joueur@example.com" };
-const result = (counts: Partial<SyncResult> = {}): SyncResult => ({
-  pulled: 0,
-  applied: 0,
-  pushed: 0,
-  invalid: 0,
-  rejected: 0,
-  ...counts,
-});
 const sync = (state: Partial<SyncState<SyncResult>> = {}): SyncState<SyncResult> => ({
   status: "idle",
   lastSyncedAt: new Date("2026-12-11T10:42:00Z"),
-  lastResult: result(),
+  lastResult: syncResult(),
   error: null,
   ...state,
 });
-
-class LocalStorageUnreadableError extends Error {
-  name = "LocalStorageUnreadableError";
-}
 
 describe("syncIndicator", () => {
   it("ne montre rien sans compte connecté", () => {
@@ -40,7 +30,16 @@ describe("syncIndicator", () => {
   });
 
   it("signale un accord attendu", () => {
-    expect(syncIndicator({ status: "consent", user, localCount: 2, otherAccount: false })).toEqual({
+    expect(
+      syncIndicator({
+        status: "consent",
+        user,
+        localCounts: { character: 2 },
+        unreadable: [],
+        alreadySyncing: false,
+        otherAccount: false,
+      }),
+    ).toEqual({
       status: "consent",
     });
   });
@@ -59,11 +58,16 @@ describe("indicatorOfSync", () => {
     });
   });
 
-  it("signale les personnages écartés de la dernière passe", () => {
-    expect(indicatorOfSync(sync({ lastResult: result({ invalid: 1, rejected: 2 }) }))).toEqual({
+  it("signale les documents écartés de la dernière passe, par sorte", () => {
+    expect(
+      indicatorOfSync(
+        sync({
+          lastResult: syncResult({ character: { pushed: 3 }, spell: { invalid: 1, rejected: 2 } }),
+        }),
+      ),
+    ).toEqual({
       status: "skipped",
-      invalid: 1,
-      rejected: 2,
+      documents: [{ kind: "spell", invalid: 1, rejected: 2 }],
     });
   });
 
@@ -79,7 +83,14 @@ describe("indicatorOfSync", () => {
 
 describe("syncErrorMessage", () => {
   it("ne promet pas de nouvel essai quand le stockage de l'appareil ne se lit pas", () => {
-    expect(syncErrorMessage(new LocalStorageUnreadableError())).toMatchObject({
+    expect(syncErrorMessage(new LocalStorageUnreadableError("character"))).toEqual({
+      message: expect.stringMatching(/^les personnages .* Rien n'est envoyé ni reçu/),
+      retrying: false,
+    });
+    expect(syncErrorMessage(new LocalStorageUnreadableError("spell"))).toEqual({
+      message: expect.stringMatching(
+        /^les sorts .* La synchronisation de vos personnages, elle, continue\.$/,
+      ),
       retrying: false,
     });
   });
@@ -111,10 +122,33 @@ describe("advanceAnnouncer", () => {
     });
   });
 
-  it("annonce des personnages écartés", () => {
+  it("annonce des éléments écartés", () => {
     expect(run("syncing", "skipped")).toMatchObject({
-      text: expect.stringContaining("écartés"),
+      text: expect.stringContaining("sauf pour certains éléments"),
     });
+  });
+
+  it("annonce l'attente de l'accord, sauf sur la page Compte où le focus va à la question", () => {
+    expect(run("consent")).toMatchObject({
+      text: "Synchronisation en attente de votre accord. Le détail est sur la page Compte.",
+      urgent: false,
+    });
+    expect(
+      advanceAnnouncer(INITIAL_ANNOUNCER, "consent", { onAccountPage: true }).announcement,
+    ).toBeNull();
+  });
+
+  it("annonce la fin de l'envoi qui suit l'accord : il peut durer (RGAA 7.5)", () => {
+    // L'attente n'est plus vraie dès la réponse.
+    expect(run("consent", "syncing")).toMatchObject({ text: "" });
+    expect(run("consent", "syncing", "synced")).toMatchObject({
+      text: "Vos personnages et vos sorts sont synchronisés avec ce compte.",
+      urgent: false,
+    });
+    // Les passes suivantes restent muettes : l'annonce ne change pas.
+    expect(run("consent", "syncing", "synced", "syncing", "synced")).toEqual(
+      run("consent", "syncing", "synced"),
+    );
   });
 
   it("retire une annonce devenue fausse, en gardant son compte", () => {
@@ -134,9 +168,9 @@ describe("advanceAnnouncer", () => {
       "error",
       { onAccountPage: true },
     );
-    expect(onAccount.announcement?.text).toBe("La synchronisation de vos personnages a échoué.");
+    expect(onAccount.announcement?.text).toBe("La synchronisation a échoué.");
     expect(run("synced", "error")?.text).toBe(
-      "La synchronisation de vos personnages a échoué. Le détail est sur la page Compte.",
+      "La synchronisation a échoué. Le détail est sur la page Compte.",
     );
   });
 

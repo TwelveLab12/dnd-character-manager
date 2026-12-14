@@ -17,11 +17,11 @@ function renderDetails(sync: Partial<SyncState<SyncResult>> = {}) {
 }
 
 describe("SyncDetails", () => {
-  it("dit que les personnages sont synchronisés, et quand", () => {
+  it("dit que les personnages et les sorts sont synchronisés, et quand", () => {
     renderDetails();
     expect(screen.getByRole("heading", { level: 3, name: "Synchronisation" })).toBeInTheDocument();
     expect(
-      screen.getByText("Vos personnages sont synchronisés avec ce compte."),
+      screen.getByText("Vos personnages et vos sorts sont synchronisés avec ce compte."),
     ).toBeInTheDocument();
     const time = screen.getByText(/^aujourd'hui à/);
     expect(time.tagName).toBe("TIME");
@@ -52,17 +52,22 @@ describe("SyncDetails", () => {
         "La synchronisation a échoué : le serveur ne répond pas. Nouvel essai automatique.",
       ),
     ).toBeInTheDocument();
+    // Une partie a pu passer depuis : la date est celle de la dernière passe complète.
+    expect(screen.getByText(/^Dernière synchronisation complète :/)).toBeInTheDocument();
   });
 
-  it("liste les personnages écartés et ce qu'ils deviennent", () => {
-    renderDetails({ lastResult: syncResult({ invalid: 1, rejected: 2 }) });
+  it("liste les documents écartés, par sorte, et ce qu'ils deviennent", () => {
+    renderDetails({
+      lastResult: syncResult({ character: { invalid: 1, rejected: 2 }, spell: { rejected: 1 } }),
+    });
     expect(
-      screen.getByText("Vos autres personnages sont synchronisés avec ce compte."),
+      screen.getByText("Tout est synchronisé avec ce compte, sauf les éléments ci-dessous."),
     ).toBeInTheDocument();
     const items = screen.getAllByRole("listitem").map((item) => item.textContent);
     expect(items).toEqual([
       "Un personnage du compte ne se lit pas avec cette version de l'application : il reste sur le compte.",
       "2 personnages de cet appareil sont refusés par le serveur, sans doute parce qu'ils dépassent 1 Mo : ils restent sur cet appareil.",
+      "Un sort de cet appareil est refusé par le serveur, sans doute parce qu'il dépasse 1 Mo : il reste sur cet appareil.",
     ]);
   });
 
@@ -98,13 +103,13 @@ describe("SyncDetails", () => {
 
   it("annonce des personnages toujours écartés après une passe demandée", async () => {
     const user = userEvent.setup();
-    const skipped = { lastResult: syncResult({ rejected: 1 }) };
+    const skipped = { lastResult: syncResult({ character: { rejected: 1 } }) };
     const { rerender } = renderDetails(skipped);
     await user.click(screen.getByRole("button", { name: "Synchroniser maintenant" }));
     act(() => rerender({ status: "syncing" }));
     act(() => rerender(skipped));
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Synchronisation terminée, des personnages restent écartés.",
+      "Synchronisation terminée, sauf pour certains éléments.",
     );
   });
 

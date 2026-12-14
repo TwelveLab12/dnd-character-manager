@@ -34,8 +34,17 @@ describe("AccountLink", () => {
     ).toBeInTheDocument();
 
     act(() =>
-      account.set({ status: "consent", user: SYNC_USER, localCount: 1, otherAccount: false }),
+      account.set({
+        status: "consent",
+        user: SYNC_USER,
+        localCounts: { spell: 1 },
+        unreadable: [],
+        alreadySyncing: true,
+        otherAccount: false,
+      }),
     );
     expect(screen.getByRole("link", { name: "Compte (accord attendu)" })).toBeInTheDocument();
+    // Visible de tous, pas seulement dans le nom du lien : la synchronisation attend le joueur.
+    expect(screen.getByText("(accord attendu)")).not.toHaveClass("sr-only");
   });
 });

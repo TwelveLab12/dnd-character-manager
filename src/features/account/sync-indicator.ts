@@ -1,6 +1,16 @@
 import type { AccountState } from "@/lib/sync/account-sync";
+import { CHARACTER_KIND, SPELL_KIND, type DocumentKind } from "@/lib/sync/kinds";
 import type { SyncResult } from "@/lib/sync/sync";
 import type { SyncState } from "@/lib/sync/sync-controller";
+
+/** Les documents d'une sorte que la dernière passe a écartés. */
+export interface SkippedDocuments {
+  kind: DocumentKind;
+  /** Illisibles par cette version de l'application : ils restent sur le compte. */
+  invalid: number;
+  /** Refusés par le serveur : ils restent sur l'appareil. */
+  rejected: number;
+}
 
 /** Ce que l'interface montre de la synchronisation d'un compte (#244). */
 export type SyncIndicator =
@@ -8,7 +18,7 @@ export type SyncIndicator =
   | { status: "syncing" }
   | { status: "offline" }
   | { status: "error"; message: string; retrying: boolean }
-  | { status: "skipped"; invalid: number; rejected: number }
+  | { status: "skipped"; documents: SkippedDocuments[] }
   | { status: "synced" };
 
 export type SyncIndicatorStatus = SyncIndicator["status"];
@@ -19,9 +29,21 @@ export const INDICATOR_LABELS: Record<SyncIndicatorStatus, string> = {
   syncing: "synchronisation en cours",
   offline: "hors ligne",
   error: "erreur de synchronisation",
-  skipped: "personnages écartés",
+  skipped: "éléments écartés",
   synced: "synchronisé",
 };
+
+/** Les personnages passent d'abord : quand ils ne se lisent pas, les sorts attendent aussi. */
+const UNREADABLE_MESSAGES: Record<DocumentKind, string> = {
+  [CHARACTER_KIND]:
+    "les personnages de cet appareil ne se lisent pas. Rien n'est envoyé ni reçu, pour ne pas les écraser.",
+  [SPELL_KIND]:
+    "les sorts de cet appareil ne se lisent pas. Ils ne sont ni envoyés ni reçus, pour ne pas les écraser. La synchronisation de vos personnages, elle, continue.",
+};
+
+function unreadableKind(error: Error): DocumentKind {
+  return "kind" in error && error.kind === SPELL_KIND ? SPELL_KIND : CHARACTER_KIND;
+}
 
 /**
  * Le message d'une passe en échec. Les classes d'erreur du moteur sont reconnues à leur nom, pour ne
@@ -29,13 +51,17 @@ export const INDICATOR_LABELS: Record<SyncIndicatorStatus, string> = {
  */
 export function syncErrorMessage(error: unknown): { message: string; retrying: boolean } {
   if (error instanceof Error && error.name === "LocalStorageUnreadableError") {
-    return {
-      message:
-        "les personnages de cet appareil ne se lisent pas. Rien n'est envoyé ni reçu, pour ne pas les écraser.",
-      retrying: false,
-    };
+    return { message: UNREADABLE_MESSAGES[unreadableKind(error)], retrying: false };
   }
   return { message: "le serveur ne répond pas.", retrying: true };
+}
+
+function skippedDocuments(result: SyncResult | null): SkippedDocuments[] {
+  const kinds: DocumentKind[] = [CHARACTER_KIND, SPELL_KIND];
+  return kinds.flatMap((kind) => {
+    const { invalid = 0, rejected = 0 } = result?.byKind[kind] ?? {};
+    return invalid + rejected > 0 ? [{ kind, invalid, rejected }] : [];
+  });
 }
 
 /** L'état d'une synchronisation en marche. */
@@ -50,11 +76,8 @@ export function indicatorOfSync(sync: SyncState<SyncResult>): SyncIndicator {
     case "idle": {
       // Avant la première passe, qui part tout de suite (startSync) : rien n'est encore à jour.
       if (!sync.lastSyncedAt) return { status: "syncing" };
-      const invalid = sync.lastResult?.invalid ?? 0;
-      const rejected = sync.lastResult?.rejected ?? 0;
-      return invalid + rejected > 0
-        ? { status: "skipped", invalid, rejected }
-        : { status: "synced" };
+      const documents = skippedDocuments(sync.lastResult);
+      return documents.length > 0 ? { status: "skipped", documents } : { status: "synced" };
     }
   }
 }
@@ -111,7 +134,7 @@ export function announcementText(
   const details = onAccountPage ? "" : " Le détail est sur la page Compte.";
   switch (next) {
     case "error":
-      return { text: `La synchronisation de vos personnages a échoué.${details}`, urgent: true };
+      return { text: `La synchronisation a échoué.${details}`, urgent: true };
     case "offline":
       return {
         text: "Hors ligne : vos modifications restent sur cet appareil et partiront au retour du réseau.",
@@ -119,10 +142,22 @@ export function announcementText(
       };
     case "skipped":
       return {
-        text: `Synchronisation faite, mais des personnages sont écartés.${details}`,
+        text: `Synchronisation faite, sauf pour certains éléments.${details}`,
         urgent: false,
       };
+    case "consent":
+      // Sur la page Compte, le focus va déjà au titre de la question.
+      return onAccountPage
+        ? null
+        : { text: `Synchronisation en attente de votre accord.${details}`, urgent: false };
     case "synced":
+      // Le premier envoi peut durer (une bibliothèque de sorts) : on peut fermer l'application.
+      if (settled === "consent") {
+        return {
+          text: "Vos personnages et vos sorts sont synchronisés avec ce compte.",
+          urgent: false,
+        };
+      }
       return settled === "error" || settled === "offline"
         ? { text: "Synchronisation rétablie.", urgent: false }
         : null;
@@ -133,8 +168,9 @@ export function announcementText(
 
 /**
  * Ce qui s'annonce aux lecteurs d'écran, sur toutes les pages (WCAG 4.1.3) : un échec, une coupure,
- * des personnages écartés, un rétablissement. Ni chaque passe, ni la connexion. Une annonce devenue
- * fausse est retirée de sa région, où on pourrait encore la lire.
+ * des documents écartés, un rétablissement, l'attente de l'accord et la fin de l'envoi qui le suit.
+ * Ni chaque passe, ni la connexion. Une annonce devenue fausse est retirée de sa région, où on
+ * pourrait encore la lire.
  */
 export function advanceAnnouncer(
   previous: AnnouncerState,
@@ -144,7 +180,10 @@ export function advanceAnnouncer(
   const silent = previous.announcement && { ...previous.announcement, text: "" };
   // Déconnecté : on repart de zéro, la prochaine connexion n'est pas un rétablissement.
   if (status === null) return { status, settled: null, announcement: silent };
-  if (status === "syncing" || status === "consent") return { ...previous, status };
+  if (status === "syncing") {
+    const answered = previous.status === "consent";
+    return { ...previous, status, announcement: answered ? silent : previous.announcement };
+  }
   const next = announcementText(previous.settled, status, options);
   return {
     status,

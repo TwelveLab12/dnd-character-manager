@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { contentOf } from "@/features/shared/document-labels";
 import {
   countOlderRows,
   ImportRowsTable,
@@ -121,7 +122,8 @@ export function ImportBackupDialog({
   const importableCharacters = characterRows?.filter(hasEntity).map((row) => row.entity) ?? [];
   const importableSpells = spellRows?.filter(hasEntity).map((row) => row.entity) ?? [];
   const analyzed = characterRows !== null || spellRows !== null;
-  const olderCount = countOlderRows(characterRows);
+  const older = { character: countOlderRows(characterRows), spell: countOlderRows(spellRows) };
+  const olderCount = older.character + older.spell;
 
   async function handleImport() {
     const [characterResult, spellResult] = await Promise.all([
@@ -216,7 +218,7 @@ export function ImportBackupDialog({
               <ImportRowsTable rows={spellRows} />
             </div>
           )}
-          <OlderRowsWarning id={olderWarningId} count={olderCount} />
+          <OlderRowsWarning id={olderWarningId} count={olderCount} content={contentOf(older)} />
 
           {summary && <p className="text-sm">{summary}</p>}
         </div>

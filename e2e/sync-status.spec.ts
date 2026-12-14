@@ -28,7 +28,7 @@ test.describe("état de la synchronisation", { tag: "@supabase" }, () => {
     await expect(page.getByRole("heading", { level: 2, name: "Connecté" })).toBeVisible();
     const details = page.getByRole("region", { name: "Synchronisation" });
     await expect(
-      details.getByText("Vos personnages sont synchronisés avec ce compte."),
+      details.getByText("Vos personnages et vos sorts sont synchronisés avec ce compte."),
     ).toBeVisible();
     await expect(details.getByText(/^Dernière synchronisation : aujourd'hui à/)).toBeVisible();
     const axe = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();

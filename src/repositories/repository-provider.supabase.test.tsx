@@ -14,10 +14,14 @@ vi.mock("@/lib/supabase/public-env", async (importOriginal) => ({
 
 vi.mock("@/lib/sync/browser-account-sync", () => ({
   createBrowserAccountSync: vi.fn(
-    ({ characters }: { characters: ConstructorParameters<typeof AccountSync>[0]["characters"] }) =>
+    ({
+      characters,
+      spells,
+    }: Pick<ConstructorParameters<typeof AccountSync>[0], "characters" | "spells">) =>
       new AccountSync({
         auth: new FakeAuthService(),
         characters,
+        spells,
         state: {} as never,
         makeRemote: () => {
           throw new Error("aucun envoi sans session");

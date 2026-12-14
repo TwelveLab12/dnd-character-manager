@@ -2,9 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthError } from "@/lib/auth/auth-service";
 import { LocalStorageCharacterRepository } from "@/repositories/local-storage/local-storage-character-repository";
+import { LocalStorageSpellRepository } from "@/repositories/local-storage/local-storage-spell-repository";
 import { LocalStorageSyncStateStore } from "@/repositories/local-storage/local-storage-sync-state";
 import { FakeAuthService } from "@/test/fake-auth-service";
-import { makeTestCharacter } from "@/test/fixtures";
+import { makeTestCharacter, makeTestSpell } from "@/test/fixtures";
 import { MemoryStorage } from "@/test/memory-storage";
 import { AccountSync, type AccountState } from "./account-sync";
 import type { SyncedDocument } from "./documents";
@@ -21,16 +22,25 @@ import type { SyncEnvironment } from "./start-sync";
 const ALICE = "alice@example.com";
 const BOB = "bob@example.com";
 
+type Row = RemoteRow & { kind: string };
+
 /** Un serveur en mémoire, par compte : ce qu'on lui a envoyé, et ce qu'il rend à la lecture. */
 class MemoryServer {
-  private readonly rows = new Map<string, RemoteRow[]>();
+  private readonly rows = new Map<string, Row[]>();
   private clock = Date.parse("2026-12-11T12:00:00.000Z");
   readonly calls: string[] = [];
 
-  write(userId: string, document: SyncedDocument) {
-    const rows = (this.rows.get(userId) ?? []).filter((row) => row.id !== document.id);
+  write(userId: string, document: SyncedDocument, kind = "character") {
+    const rows = (this.rows.get(userId) ?? []).filter(
+      (row) => row.id !== document.id || row.kind !== kind,
+    );
     this.clock += 1;
-    rows.push({ id: document.id, data: document, syncedAt: new Date(this.clock).toISOString() });
+    rows.push({
+      id: document.id,
+      kind,
+      data: document,
+      syncedAt: new Date(this.clock).toISOString(),
+    });
     this.rows.set(userId, rows);
   }
 
@@ -40,25 +50,26 @@ class MemoryServer {
 
   storeFor(userId: string): RemoteDocumentStore {
     return {
-      pull: async (_kind: string, after: PullCursor | null, limit: number): Promise<PullPage> => {
+      pull: async (kind: string, after: PullCursor | null, limit: number): Promise<PullPage> => {
         this.calls.push(`pull ${userId}`);
         const rows = (this.rows.get(userId) ?? [])
           .filter(
             (row) =>
-              !after ||
-              serverTimeKey(row.syncedAt) > serverTimeKey(after.syncedAt) ||
-              (row.syncedAt === after.syncedAt && row.id > after.id),
+              row.kind === kind &&
+              (!after ||
+                serverTimeKey(row.syncedAt) > serverTimeKey(after.syncedAt) ||
+                (row.syncedAt === after.syncedAt && row.id > after.id)),
           )
           .sort((a, b) => serverTimeKey(a.syncedAt) - serverTimeKey(b.syncedAt));
         return { rows: rows.slice(0, limit), hasMore: rows.length > limit };
       },
-      push: async (_kind: string, document: SyncedDocument): Promise<PushOutcome> => {
+      push: async (kind: string, document: SyncedDocument): Promise<PushOutcome> => {
         this.calls.push(`push ${userId} ${document.id}`);
-        this.write(userId, document);
+        this.write(userId, document, kind);
         return "applied";
       },
-      fetch: async (_kind: string, id: string) =>
-        (this.rows.get(userId) ?? []).find((row) => row.id === id) ?? null,
+      fetch: async (kind: string, id: string) =>
+        (this.rows.get(userId) ?? []).find((row) => row.kind === kind && row.id === id) ?? null,
     };
   }
 }
@@ -71,6 +82,7 @@ const environment: SyncEnvironment = {
 
 let storage: MemoryStorage;
 let characters: LocalStorageCharacterRepository;
+let spells: LocalStorageSpellRepository;
 let state: LocalStorageSyncStateStore;
 let server: MemoryServer;
 let stops: (() => void)[];
@@ -78,6 +90,7 @@ let stops: (() => void)[];
 beforeEach(() => {
   storage = new MemoryStorage();
   characters = new LocalStorageCharacterRepository({ storage });
+  spells = new LocalStorageSpellRepository({ storage });
   state = new LocalStorageSyncStateStore({ storage });
   server = new MemoryServer();
   stops = [];
@@ -92,6 +105,7 @@ function setup(auth: FakeAuthService, onRemoteChange = vi.fn()) {
   const account = new AccountSync({
     auth,
     characters,
+    spells,
     state,
     makeRemote,
     env: environment,
@@ -135,7 +149,7 @@ describe("AccountSync (#242)", () => {
     await until(() => synced(account));
     expect(await characters.getById("yomi")).not.toBeNull();
     expect(onRemoteChange).toHaveBeenCalledWith("character");
-    expect(await state.hasConsent(`user-${ALICE}`)).toBe(true);
+    expect(await state.consentedKinds(`user-${ALICE}`)).toEqual(new Set(["character", "spell"]));
   });
 
   it("appareil avec des fiches : rien ne part ni n'arrive avant l'accord", async () => {
@@ -145,7 +159,10 @@ describe("AccountSync (#242)", () => {
     const { account, makeRemote } = setup(signedIn(ALICE));
 
     await until(() => statusOf(account) === "consent");
-    expect(account.getState()).toMatchObject({ localCount: 2, otherAccount: false });
+    expect(account.getState()).toMatchObject({
+      localCounts: { character: 2 },
+      otherAccount: false,
+    });
     await characters.create(makeTestCharacter({ id: "pendant" }));
     await settle();
     expect(makeRemote).not.toHaveBeenCalled();
@@ -174,11 +191,11 @@ describe("AccountSync (#242)", () => {
 
   it("signale un appareil qui a déjà servi avec un autre compte", async () => {
     await characters.create(makeTestCharacter({ id: "yomi" }));
-    await state.grantConsent(`user-${ALICE}`);
+    await state.grantConsent(`user-${ALICE}`, ["character", "spell"]);
     const { account } = setup(signedIn(BOB));
 
     await until(() => statusOf(account) === "consent");
-    expect(account.getState()).toMatchObject({ localCount: 1, otherAccount: true });
+    expect(account.getState()).toMatchObject({ localCounts: { character: 1 }, otherAccount: true });
   });
 
   it("refuser déconnecte, sans retenir d'accord ni rien envoyer", async () => {
@@ -190,7 +207,7 @@ describe("AccountSync (#242)", () => {
     await account.signOut();
     expect(statusOf(account)).toBe("signed-out");
     expect(await auth.getSession()).toBeNull();
-    expect(await state.hasConsent(`user-${ALICE}`)).toBe(false);
+    expect(await state.consentedKinds(`user-${ALICE}`)).toEqual(new Set());
     expect(makeRemote).not.toHaveBeenCalled();
 
     // La question revient à la connexion suivante.
@@ -231,6 +248,39 @@ describe("AccountSync (#242)", () => {
     await auth.verifyCode(ALICE, FakeAuthService.VALID_CODE);
     await settle();
     expect(makeRemote).toHaveBeenCalledOnce();
+  });
+
+  it("les sorts se synchronisent aussi : reçus à la connexion, envoyés à chaque écriture", async () => {
+    server.write(
+      `user-${ALICE}`,
+      { ...makeTestSpell({ id: "soin" }), updatedAt: "2026-12-10T00:00:00.000Z" },
+      "spell",
+    );
+    const { account, onRemoteChange } = setup(signedIn(ALICE));
+    await until(() => synced(account));
+    expect(await spells.getById("soin")).not.toBeNull();
+    expect(onRemoteChange).toHaveBeenCalledExactlyOnceWith("spell");
+
+    await spells.upsertMany([makeTestSpell({ id: "aide" })]);
+    await until(() => server.ids(`user-${ALICE}`).includes("aide"));
+  });
+
+  it("appareil déjà connecté avant les sorts : rien ne passe, personnages compris, avant l'accord", async () => {
+    const user = `user-${ALICE}`;
+    await state.grantConsent(user, ["character"]);
+    await spells.upsertMany([makeTestSpell({ id: "soin" })]);
+    server.write(user, makeTestCharacter({ id: "yomi" }));
+    const { account, makeRemote } = setup(signedIn(ALICE));
+
+    await until(() => statusOf(account) === "consent");
+    expect(account.getState()).toMatchObject({ localCounts: { spell: 1 }, alreadySyncing: true });
+    await settle();
+    expect(makeRemote).not.toHaveBeenCalled();
+
+    await account.grantConsent();
+    await until(() => synced(account));
+    expect(server.ids(user)).toEqual(["soin", "yomi"]);
+    expect(await characters.getById("yomi")).not.toBeNull();
   });
 
   it("le démontage arrête tout : plus de passe après une écriture locale", async () => {

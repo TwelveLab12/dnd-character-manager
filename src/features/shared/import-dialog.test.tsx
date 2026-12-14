@@ -33,7 +33,7 @@ describe("ImportDialog : version plus ancienne (docs/adr/0078)", () => {
     await analyze();
 
     expect(screen.getByRole("button", { name: /Importer \(3\)/ })).toHaveAccessibleDescription(
-      "2 fiches importées sont plus anciennes que celles de cet appareil, qu’elles remplaceront.",
+      "2 versions importées sont plus anciennes que celles de cet appareil, qu’elles remplaceront.",
     );
   });
 

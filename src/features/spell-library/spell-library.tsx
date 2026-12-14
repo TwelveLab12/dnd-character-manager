@@ -139,8 +139,9 @@ export function SpellLibrary() {
                       <AlertDialogHeader>
                         <AlertDialogTitle>Supprimer {spell.name} ?</AlertDialogTitle>
                         <AlertDialogDescription>
-                          Le sort sera retiré de la bibliothèque locale. Vous pourrez le réimporter
-                          plus tard.
+                          Le sort sera retiré de la bibliothèque de cet appareil, et de vos autres
+                          appareils s&rsquo;ils sont synchronisés avec le même compte. Vous pourrez
+                          le réimporter plus tard.
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>

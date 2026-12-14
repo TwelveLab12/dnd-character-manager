@@ -1,8 +1,8 @@
 # Supabase : projet hébergé et mise en production
 
-Le compte et la synchronisation des personnages (ADR
+Le compte et la synchronisation des personnages et des sorts (ADR
 [0075](adr/0075-optional-account-local-first-sync.md) à
-[0078](adr/0078-character-sync-engine.md)) s'appuient sur un projet Supabase hébergé. Ce document
+[0079](adr/0079-spell-library-sync.md)) s'appuient sur un projet Supabase hébergé. Ce document
 décrit ses réglages, faits à la main dans les tableaux de bord de Supabase, de Resend et de Vercel,
 tels que constatés à la mise en production du 11/12/2026 (#225).
 

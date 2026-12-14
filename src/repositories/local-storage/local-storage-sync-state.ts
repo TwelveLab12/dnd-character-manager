@@ -1,11 +1,11 @@
 import type { ConsentStore } from "@/lib/sync/consent";
-import type { PullCursor } from "@/lib/sync/remote";
-import type { SyncStateStore } from "@/lib/sync/sync-state";
+import { CHARACTER_KIND, type DocumentKind } from "@/lib/sync/kinds";
+import type { SyncCursor, SyncStateStore } from "@/lib/sync/sync-state";
 import { LocalStorageClient } from "./local-storage-client";
 
 /** Ce que l'appareil sait du serveur pour une sorte de document. */
 interface KindState {
-  cursor: PullCursor | null;
+  cursor: SyncCursor | null;
   /** Identifiant → date de la version que le serveur détient. */
   known: Record<string, string>;
   /** Identifiant → date de la version que le serveur a refusée. */
@@ -15,8 +15,13 @@ interface KindState {
 }
 
 interface AccountState {
-  /** Date de l'accord donné pour envoyer les fiches de l'appareil à ce compte (#242). */
+  /** Date du dernier accord donné pour envoyer le contenu de l'appareil à ce compte (#242). */
   consentedAt?: string;
+  /**
+   * Les sortes que l'accord couvre (docs/adr/0079). Absent d'un accord donné avant les sorts : la
+   * question ne parlait alors que des personnages.
+   */
+  consentedKinds?: string[];
   kinds: Record<string, KindState>;
 }
 
@@ -25,6 +30,11 @@ interface SyncStateData {
 }
 
 const emptyKind = (): KindState => ({ cursor: null, known: {}, rejected: {}, unreadable: [] });
+
+function coveredKinds(account: AccountState | undefined): ReadonlySet<string> {
+  if (account?.consentedAt === undefined) return new Set();
+  return new Set(account.consentedKinds ?? [CHARACTER_KIND]);
+}
 
 /**
  * L'état de synchronisation (docs/adr/0075, règle 4) dans sa propre clé localStorage, à part des
@@ -55,14 +65,15 @@ export class LocalStorageSyncStateStore implements SyncStateStore, ConsentStore 
     }));
   }
 
-  async hasConsent(userId: string): Promise<boolean> {
-    return this.store.read().accounts[userId]?.consentedAt !== undefined;
+  async consentedKinds(userId: string): Promise<ReadonlySet<string>> {
+    return coveredKinds(this.store.read().accounts[userId]);
   }
 
-  async grantConsent(userId: string): Promise<void> {
+  async grantConsent(userId: string, kinds: readonly DocumentKind[]): Promise<void> {
     this.updateAccount(userId, (account) => ({
       ...account,
       consentedAt: new Date().toISOString(),
+      consentedKinds: [...new Set([...coveredKinds(account), ...kinds])],
     }));
   }
 
@@ -72,11 +83,11 @@ export class LocalStorageSyncStateStore implements SyncStateStore, ConsentStore 
     );
   }
 
-  async getCursor(userId: string, kind: string): Promise<PullCursor | null> {
+  async getCursor(userId: string, kind: string): Promise<SyncCursor | null> {
     return this.read(userId, kind).cursor;
   }
 
-  async setCursor(userId: string, kind: string, cursor: PullCursor): Promise<void> {
+  async setCursor(userId: string, kind: string, cursor: SyncCursor): Promise<void> {
     this.update(userId, kind, (state) => ({ ...state, cursor }));
   }
 

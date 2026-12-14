@@ -5,25 +5,26 @@ import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { downloadJson, exportBackupToJson } from "@/import-export/exporter";
 import type { AuthUser } from "@/lib/auth";
+import { contentOf, kindsOf } from "@/features/shared/document-labels";
+import type { ConsentRequest } from "@/lib/sync/consent";
 import { useCharacterRepository, useSpellRepository } from "@/repositories/repository-provider";
 import { authErrorMessage } from "./auth-error-message";
 import { PendingIcon, WAITING } from "./pending";
 
-function sendLabel(localCount: number): string {
-  if (localCount === 0) return "Synchroniser cet appareil";
-  if (localCount === 1) return "Envoyer mon personnage";
-  return `Envoyer mes ${localCount} personnages`;
-}
-
-function countSentence(localCount: number): string {
-  if (localCount === 0) {
-    return "Cet appareil ne garde que des personnages supprimés : leur suppression sera envoyée à ce compte.";
-  }
-  const count =
-    localCount === 1
-      ? "Cet appareil contient un personnage."
-      : `Cet appareil contient ${localCount} personnages.`;
-  return `${count} Envoyés à ce compte, vous les retrouverez sur vos autres appareils.`;
+/** Ce que l'envoi emporte, et ce qu'il devient. */
+function contentSentences({ localCounts, unreadable }: ConsentRequest): string {
+  const content = contentOf(localCounts);
+  const deleted = kindsOf((kind) => localCounts[kind] === 0);
+  const broken = kindsOf((kind) => unreadable.includes(kind));
+  return [
+    content &&
+      `Cet appareil contient ${content}. Une fois sur ce compte, ce contenu se retrouve sur vos autres appareils.`,
+    deleted &&
+      `Sur cet appareil, ${deleted} ont été supprimés : leur suppression sera envoyée à ce compte.`,
+    broken && `Sur cet appareil, ${broken} ne se lisent pas : ils ne seront pas envoyés.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 const BUSY = { send: "Envoi en cours…", decline: "Déconnexion…" } as const;
@@ -57,27 +58,24 @@ function ExportAllButton({ disabled }: { disabled: boolean }) {
   );
 }
 
-interface ConsentPromptProps {
+interface ConsentPromptProps extends ConsentRequest {
   user: AuthUser;
-  localCount: number;
-  otherAccount: boolean;
   onSend: () => Promise<void>;
   onDecline: () => Promise<void>;
 }
 
 /**
- * Première connexion sur un appareil qui a déjà des personnages (#242) : rien ne part ni n'arrive
- * avant la réponse. Refuser déconnecte. Le titre de la section est posé par la page.
+ * Première connexion sur un appareil qui a déjà des personnages ou des sorts (#242) : rien ne part
+ * ni n'arrive avant la réponse. Refuser déconnecte. La question revient une fois sur un appareil déjà
+ * connecté, pour ses sorts : le premier accord les excluait (docs/adr/0079). Le titre de la section
+ * est posé par la page.
  */
-export function ConsentPrompt({
-  user,
-  localCount,
-  otherAccount,
-  onSend,
-  onDecline,
-}: ConsentPromptProps) {
+export function ConsentPrompt({ user, onSend, onDecline, ...request }: ConsentPromptProps) {
+  const { localCounts, alreadySyncing, otherAccount } = request;
   const [pending, setPending] = useState<keyof typeof BUSY | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const contentId = useId();
+  const otherAccountId = useId();
   const declineHelpId = useId();
 
   async function run(kind: keyof typeof BUSY, action: () => Promise<void>) {
@@ -99,19 +97,27 @@ export function ConsentPrompt({
         Vous êtes connecté avec l&rsquo;adresse{" "}
         <strong className="font-semibold wrap-anywhere">{user.email ?? "inconnue"}</strong>.
       </p>
-      <p>{countSentence(localCount)} Rien n&rsquo;est envoyé avant votre réponse.</p>
+      {alreadySyncing && (
+        <p>
+          La synchronisation est en pause en attendant votre réponse, y compris pour vos
+          personnages. Voulez-vous envoyer aussi vos sorts à ce compte ?
+        </p>
+      )}
+      <p>
+        <span id={contentId}>{contentSentences(request)}</span>
+        {!alreadySyncing && " Rien n’est envoyé avant votre réponse."}
+      </p>
       {otherAccount && (
-        <p className="flex items-start gap-2 rounded-md border p-3">
+        <p id={otherAccountId} className="flex items-start gap-2 rounded-md border p-3">
           <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
           <span>
             <strong className="font-semibold">Attention :</strong> cet appareil a déjà été
-            synchronisé avec un autre compte. Ses personnages s&rsquo;ajouteront à ceux de ce
-            compte.
+            synchronisé avec un autre compte. Son contenu s&rsquo;ajoutera à celui de ce compte.
           </span>
         </p>
       )}
       <p className="text-sm text-muted-foreground">
-        Les sorts que vous avez ajoutés et l&rsquo;historique de jeu restent sur cet appareil.
+        L&rsquo;historique de jeu, lui, reste sur cet appareil.
       </p>
 
       <div className="flex flex-wrap gap-2">
@@ -119,10 +125,11 @@ export function ConsentPrompt({
           type="button"
           className={WAITING}
           aria-disabled={pending !== null}
+          aria-describedby={otherAccount ? `${contentId} ${otherAccountId}` : contentId}
           onClick={() => void run("send", onSend)}
         >
           {pending === "send" ? <PendingIcon visible /> : <CloudUpload aria-hidden />}
-          {sendLabel(localCount)}
+          {contentOf(localCounts) === null ? "Synchroniser cet appareil" : "Envoyer à mon compte"}
         </Button>
         <ExportAllButton disabled={pending !== null} />
       </div>
@@ -137,10 +144,14 @@ export function ConsentPrompt({
           onClick={() => void run("decline", onDecline)}
         >
           {pending === "decline" ? <PendingIcon visible /> : <LogOut aria-hidden />}
-          Ne pas synchroniser cet appareil
+          {alreadySyncing
+            ? "Arrêter la synchronisation de cet appareil"
+            : "Ne pas synchroniser cet appareil"}
         </Button>
         <p id={declineHelpId} className="text-sm text-muted-foreground">
-          Vous serez déconnecté ; vos personnages restent sur cet appareil.
+          {alreadySyncing
+            ? "Vous serez déconnecté : vos personnages ne se synchroniseront plus non plus. Tout reste sur cet appareil."
+            : "Vous serez déconnecté ; vos personnages et vos sorts restent sur cet appareil."}
         </p>
       </div>
 

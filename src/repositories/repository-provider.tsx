@@ -97,13 +97,15 @@ export function AccountSyncProvider({
  * Supabase ; il ne fait rien avant une connexion, ni avant l'accord du joueur (#242).
  */
 export function RepositoryProvider({ children }: { children: ReactNode }) {
-  const { repositories, localCharacters } = useMemo(() => {
+  const { repositories, localCharacters, localSpells } = useMemo(() => {
     const characterRepository = new LocalStorageCharacterRepository();
+    const spellRepository = new LocalStorageSpellRepository();
     return {
       localCharacters: characterRepository,
+      localSpells: spellRepository,
       repositories: {
         characterRepository,
-        spellRepository: new LocalStorageSpellRepository(),
+        spellRepository,
         activityLogRepository: new LocalStorageActivityLogRepository(),
         remoteChanges: createRemoteChanges(),
       } satisfies Repositories,
@@ -122,6 +124,7 @@ export function RepositoryProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         const created = createBrowserAccountSync({
           characters: localCharacters,
+          spells: localSpells,
           onRemoteChange: (kind) => repositories.remoteChanges.emit(kind),
         });
         if (!created) {
@@ -141,7 +144,7 @@ export function RepositoryProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       stop?.();
     };
-  }, [localCharacters, repositories]);
+  }, [localCharacters, localSpells, repositories]);
 
   const accountValue = useAccountContextValue(
     account,

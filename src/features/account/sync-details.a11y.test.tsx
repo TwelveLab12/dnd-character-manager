@@ -12,7 +12,7 @@ describe("SyncDetails (accessibilité)", () => {
       syncState({ status: "syncing" }),
       syncState({ status: "offline" }),
       syncState({ status: "error", error: new Error("boom") }),
-      syncState({ lastResult: syncResult({ invalid: 1, rejected: 1 }) }),
+      syncState({ lastResult: syncResult({ character: { invalid: 1, rejected: 1 } }) }),
     ]) {
       const { container, unmount } = render(<SyncDetails sync={sync} onSyncNow={() => {}} />);
       expect(await a11yViolations(container)).toEqual([]);

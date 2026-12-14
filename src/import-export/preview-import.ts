@@ -31,6 +31,8 @@ interface PreviewImportOptions<T extends { id: string }> {
    * fillDefaultCharacterId. */
   fillDefaults?: (raw: unknown) => unknown;
   labelFor?: (raw: unknown) => string;
+  /** Vrai quand l'import ne changerait rien ; par défaut, égalité structurelle complète. */
+  isIdentical?: (existing: T, incoming: T) => boolean;
   /** Vrai quand la version importée est plus ancienne que celle déjà stockée (`older`). */
   isOlder?: (incoming: T, existing: T) => boolean;
 }
@@ -42,7 +44,14 @@ interface PreviewImportOptions<T extends { id: string }> {
  */
 export function previewImport<T extends { id: string }>(
   rawEntries: unknown[],
-  { schema, existing, fillDefaults, labelFor = defaultLabelFor, isOlder }: PreviewImportOptions<T>,
+  {
+    schema,
+    existing,
+    fillDefaults,
+    labelFor = defaultLabelFor,
+    isIdentical = deepEqual,
+    isOlder,
+  }: PreviewImportOptions<T>,
 ): ImportRow<T>[] {
   const existingById = new Map(existing.map((entity) => [entity.id, entity]));
 
@@ -60,7 +69,7 @@ export function previewImport<T extends { id: string }>(
     if (!existingEntity) {
       return { status: "new", label, entity };
     }
-    if (deepEqual(existingEntity, entity)) {
+    if (isIdentical(existingEntity, entity)) {
       return { status: "identical", label, entity };
     }
     return isOlder?.(entity, existingEntity)
