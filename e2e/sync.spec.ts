@@ -10,8 +10,9 @@ import {
   type LocalStack,
 } from "./supabase-local";
 
-// Synchronisation des personnages entre deux appareils (docs/adr/0075 et 0078, #242), contre la
-// base Supabase locale : deux contextes de navigateur, donc deux localStorage, pour un même compte.
+// Synchronisation des personnages et des sorts entre deux appareils (docs/adr/0075, 0078 et 0079,
+// #242 et #252), contre la base Supabase locale : deux contextes de navigateur, donc deux
+// localStorage, pour un même compte.
 
 /** Les noms des personnages de l'accueil, lus sur leurs liens « Modifier … ». */
 async function characterNames(page: Page): Promise<string[]> {
@@ -20,6 +21,19 @@ async function characterNames(page: Page): Promise<string[]> {
     .evaluateAll((links) =>
       links.map((link) => (link.getAttribute("aria-label") ?? "").replace(/^Modifier /, "")),
     );
+}
+
+/** Un sort de la démo, tel que le fichier de l'application le décrit. */
+interface DemoSpell {
+  id: string;
+  name: string;
+  description: string;
+}
+
+/** La bibliothèque de sorts, ouverte et chargée. */
+async function openSpellLibrary(page: Page) {
+  await page.goto("/spells");
+  await expect(page.getByRole("button", { name: /^Détails : / }).first()).toBeVisible();
 }
 
 test.describe("synchronisation entre deux appareils", { tag: "@supabase" }, () => {
@@ -49,8 +63,13 @@ test.describe("synchronisation entre deux appareils", { tag: "@supabase" }, () =
       // La connexion demande l'accord : rien ne part avant.
       await a.getByRole("link", { name: "Compte" }).click();
       await signInWithCode(a, stack, email);
-      const consent = a.getByRole("heading", { level: 2, name: "Personnages de cet appareil" });
+      const consent = a.getByRole("heading", { level: 2, name: "Données de cet appareil" });
       await expect(consent).toBeFocused();
+      await expect(
+        a.getByText(
+          new RegExp(`Cet appareil contient ${names.length} personnages et \\d+ sorts\\.`),
+        ),
+      ).toBeVisible();
       const axe = await new AxeBuilder({ page: a }).withTags(AXE_TAGS).analyze();
       expect(axe.violations.map((violation) => violation.id)).toEqual([]);
       // L'adresse longue et les boutons tiennent à 320 px sans faire défiler la page (WCAG 1.4.10).
@@ -60,7 +79,7 @@ test.describe("synchronisation entre deux appareils", { tag: "@supabase" }, () =
       );
       expect(overflow).toBeLessThanOrEqual(0);
       await a.setViewportSize({ width: 1280, height: 720 });
-      await a.getByRole("button", { name: `Envoyer mes ${names.length} personnages` }).click();
+      await a.getByRole("button", { name: "Envoyer à mon compte" }).click();
       await expect(a.getByRole("heading", { level: 2, name: "Connecté" })).toBeFocused();
 
       // Second appareil, vide : connecté par un lien, sans question, il reçoit les personnages
@@ -92,6 +111,92 @@ test.describe("synchronisation entre deux appareils", { tag: "@supabase" }, () =
         expect(await characterNames(a)).not.toContain(removed);
       }).toPass();
       expect((await characterNames(a)).length).toBe(names.length - 1);
+    } finally {
+      await first.close();
+      await second.close();
+    }
+  });
+
+  test("un personnage reçu retrouve ses sorts ; un sort importé puis supprimé suit", async ({
+    browser,
+    baseURL,
+    request,
+  }) => {
+    const email = await createAccount(stack, "spells");
+    const demo = (await (await request.get("/demo/demo-backup.json")).json()) as {
+      characters: { name: string; preparedSpellIds: string[] }[];
+      spells: DemoSpell[];
+    };
+    const caster = demo.characters.find(({ preparedSpellIds }) => preparedSpellIds.length > 0);
+    const spell = demo.spells.find(({ id }) => id === caster?.preparedSpellIds[0]);
+    if (!caster || !spell) throw new Error("aucun lanceur de sorts dans la démo");
+
+    const first = await browser.newContext();
+    const second = await browser.newContext();
+    try {
+      // Premier appareil : des personnages et leurs sorts, envoyés après l'accord.
+      const a = await first.newPage();
+      await a.goto("/?demo=1");
+      await expect(a.getByRole("link", { name: `Modifier ${caster.name}` })).toBeVisible();
+      await a.goto(await generateSignInLink(stack, email, new URL("/account", baseURL).href));
+      await a.getByRole("button", { name: "Envoyer à mon compte" }).click();
+      await expect(
+        a.getByText("Vos personnages et vos sorts sont synchronisés avec ce compte."),
+      ).toBeVisible();
+
+      // Second appareil, vide : la fiche reçue montre ses sorts, la bibliothèque les a tous.
+      const b = await second.newPage();
+      await b.goto(await generateSignInLink(stack, email, new URL("/account", baseURL).href));
+      await expect(
+        b.getByText("Vos personnages et vos sorts sont synchronisés avec ce compte."),
+      ).toBeVisible();
+      await b.getByRole("link", { name: "Mes personnages" }).click();
+      const characterUrl = await b
+        .getByRole("link", { name: `Modifier ${caster.name}` })
+        .getAttribute("href");
+      await b.goto((characterUrl ?? "").replace(/\/edit$/, ""));
+      await b.getByRole("tab", { name: "Sorts" }).click();
+      await expect(b.getByRole("article", { name: spell.name })).toBeVisible();
+      await openSpellLibrary(b);
+      await expect(b.getByRole("button", { name: /^Détails : / })).toHaveCount(demo.spells.length);
+
+      // Un import sur le second appareil modifie le sort : le premier reçoit la nouvelle version.
+      const description = "Description corrigée par un import sur le second appareil.";
+      await b.getByRole("button", { name: "Importer" }).click();
+      const dialog = b.getByRole("dialog");
+      await dialog.getByLabel("JSON").fill(JSON.stringify([{ ...spell, description }]));
+      await dialog.getByRole("button", { name: "Analyser" }).click();
+      await dialog.getByRole("button", { name: "Importer (1)" }).click();
+      await expect(dialog.getByText("0 ajouté(s), 1 mis à jour")).toBeVisible();
+
+      // Chaque ouverture de l'application lance une passe : on recharge jusqu'à l'arrivée d'une
+      // version, envoyée après le regroupement d'une seconde.
+      const details = { name: `Détails : ${spell.name}` };
+      await expect(async () => {
+        await openSpellLibrary(a);
+        await a.getByRole("button", details).click();
+        await expect(a.getByRole("dialog").getByText(description)).toBeVisible({ timeout: 1_000 });
+      }).toPass();
+
+      // Supprimé sur le premier, il disparaît du second.
+      await openSpellLibrary(a);
+      await a
+        .getByRole("row")
+        .filter({ has: a.getByRole("button", details) })
+        .getByRole("button", { name: "Supprimer" })
+        .click();
+      await a
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Supprimer", exact: true })
+        .click();
+      await expect(a.getByRole("button", details)).toHaveCount(0);
+      await expect(async () => {
+        await openSpellLibrary(b);
+        await expect(b.getByRole("button", details)).toHaveCount(0, { timeout: 1_000 });
+      }).toPass();
+      await expect(b.getByRole("button", { name: /^Détails : / })).toHaveCount(
+        demo.spells.length - 1,
+      );
     } finally {
       await first.close();
       await second.close();
