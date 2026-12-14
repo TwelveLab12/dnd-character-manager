@@ -35,6 +35,9 @@ changé en route, et un index de tous les ADR par thème.
    se date par `nextUpdatedAt`, toujours après la version qu'elle modifie ; une version reçue
    s'écrit telle quelle. Les schémas des documents synchronisés gardent les champs inconnus
    (`looseObject`). [0078](adr/0078-character-sync-engine.md)
+   Les personnages et les sorts se synchronisent, l'historique de jeu non. Rien ne part d'un appareil
+   sans un accord, donné par sorte de document : en ajouter une redemande l'accord. Un sort sans date
+   perd contre toute version datée. [0079](adr/0079-spell-library-sync.md)
 
 ### Moteur de règles
 
@@ -133,6 +136,7 @@ encore.
 - [0076](adr/0076-personal-documents-and-group-data.md) — Modèle de données : documents personnels et données de groupe
 - [0077](adr/0077-email-code-sign-in-dashboard-accounts.md) — Connexion par code et lien envoyés par e-mail, comptes créés depuis le tableau de bord
 - [0078](adr/0078-character-sync-engine.md) — Moteur de synchronisation : horloge croissante, envoi ignoré relu, import qui restaure
+- [0079](adr/0079-spell-library-sync.md) — Bibliothèque de sorts synchronisée : date facultative, accord par sorte, fin de la relecture
 
 ### Hors ligne et installation
 
