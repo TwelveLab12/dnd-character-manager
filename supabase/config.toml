@@ -9,37 +9,39 @@
 # elle y pousserait ses réglages, `site_url` en localhost compris. Jamais de bloc `[remotes]` qui vise
 # la production (#247).
 
-# Ports : chaque port exposé sur le poste vaut celui de la CLI + 10 (54321 → 54331…). La base
-# locale de workout-manager garde les ports par défaut, et les deux piles doivent pouvoir tourner
-# en même temps sans que l'une arrête l'autre (#228). Un port ajouté ici suit la même règle. En CI,
-# les ports sont libres ; `supabase status -o env` donne l'URL réelle, rien n'y est codé en dur.
+# Ports : chaque port exposé sur le poste vaut celui de la CLI + 10, puis - 30000 (54321 → 24331…).
+# + 10 : la base locale de workout-manager garde les ports par défaut, et les deux piles doivent
+# pouvoir tourner en même temps sans que l'une arrête l'autre (#228). - 30000 : à partir de 32768,
+# Linux prend ces ports pour les connexions sortantes, et la base échoue au hasard au démarrage, en
+# CI comme sur le poste (#250, src/test/supabase-ports.test.ts). Un port ajouté ici suit la même
+# règle. `supabase status -o env` donne l'URL réelle : rien n'est codé en dur en CI.
 
 # Tells apart the stacks of several projects on the same machine (Docker container names).
 project_id = "dnd-character-manager"
 
 [api]
-port = 54331
+port = 24331
 # A table, view or function of `public` is only reachable through the API once its migration grants
 # it (GRANT), as on hosted projects since 2026-10-30.
 auto_expose_new_tables = false
 
 [db]
-port = 54332
-shadow_port = 54330
+port = 24332
+shadow_port = 24330
 # Postgres major of the hosted project (`SHOW server_version;`): keep them aligned.
 major_version = 17
 
 [db.pooler]
-port = 54339
+port = 24339
 
 [studio]
-port = 54333
+port = 24333
 
 [local_smtp]
-port = 54334
+port = 24334
 
 [analytics]
-port = 54337
+port = 24337
 
 [edge_runtime]
 inspector_port = 8093
