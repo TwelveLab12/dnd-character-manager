@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AccountState } from "@/lib/sync/account-sync";
 import type { SyncResult } from "@/lib/sync/sync";
 import type { SyncState } from "@/lib/sync/sync-controller";
+import { syncResult } from "@/test/fake-account-sync";
 import {
   advanceAnnouncer,
   INITIAL_ANNOUNCER,
@@ -12,18 +13,10 @@ import {
 } from "./sync-indicator";
 
 const user = { id: "u1", email: "joueur@example.com" };
-const result = (counts: Partial<SyncResult> = {}): SyncResult => ({
-  pulled: 0,
-  applied: 0,
-  pushed: 0,
-  invalid: 0,
-  rejected: 0,
-  ...counts,
-});
 const sync = (state: Partial<SyncState<SyncResult>> = {}): SyncState<SyncResult> => ({
   status: "idle",
   lastSyncedAt: new Date("2026-12-11T10:42:00Z"),
-  lastResult: result(),
+  lastResult: syncResult(),
   error: null,
   ...state,
 });
@@ -60,7 +53,9 @@ describe("indicatorOfSync", () => {
   });
 
   it("signale les personnages écartés de la dernière passe", () => {
-    expect(indicatorOfSync(sync({ lastResult: result({ invalid: 1, rejected: 2 }) }))).toEqual({
+    expect(
+      indicatorOfSync(sync({ lastResult: syncResult({ character: { invalid: 1, rejected: 2 } }) })),
+    ).toEqual({
       status: "skipped",
       invalid: 1,
       rejected: 2,

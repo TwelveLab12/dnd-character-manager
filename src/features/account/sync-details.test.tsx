@@ -55,7 +55,7 @@ describe("SyncDetails", () => {
   });
 
   it("liste les personnages écartés et ce qu'ils deviennent", () => {
-    renderDetails({ lastResult: syncResult({ invalid: 1, rejected: 2 }) });
+    renderDetails({ lastResult: syncResult({ character: { invalid: 1, rejected: 2 } }) });
     expect(
       screen.getByText("Vos autres personnages sont synchronisés avec ce compte."),
     ).toBeInTheDocument();
@@ -98,7 +98,7 @@ describe("SyncDetails", () => {
 
   it("annonce des personnages toujours écartés après une passe demandée", async () => {
     const user = userEvent.setup();
-    const skipped = { lastResult: syncResult({ rejected: 1 }) };
+    const skipped = { lastResult: syncResult({ character: { rejected: 1 } }) };
     const { rerender } = renderDetails(skipped);
     await user.click(screen.getByRole("button", { name: "Synchroniser maintenant" }));
     act(() => rerender({ status: "syncing" }));

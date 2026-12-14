@@ -1,11 +1,10 @@
 import type { ConsentStore } from "@/lib/sync/consent";
-import type { PullCursor } from "@/lib/sync/remote";
-import type { SyncStateStore } from "@/lib/sync/sync-state";
+import type { SyncCursor, SyncStateStore } from "@/lib/sync/sync-state";
 import { LocalStorageClient } from "./local-storage-client";
 
 /** Ce que l'appareil sait du serveur pour une sorte de document. */
 interface KindState {
-  cursor: PullCursor | null;
+  cursor: SyncCursor | null;
   /** Identifiant → date de la version que le serveur détient. */
   known: Record<string, string>;
   /** Identifiant → date de la version que le serveur a refusée. */
@@ -72,11 +71,11 @@ export class LocalStorageSyncStateStore implements SyncStateStore, ConsentStore 
     );
   }
 
-  async getCursor(userId: string, kind: string): Promise<PullCursor | null> {
+  async getCursor(userId: string, kind: string): Promise<SyncCursor | null> {
     return this.read(userId, kind).cursor;
   }
 
-  async setCursor(userId: string, kind: string, cursor: PullCursor): Promise<void> {
+  async setCursor(userId: string, kind: string, cursor: SyncCursor): Promise<void> {
     this.update(userId, kind, (state) => ({ ...state, cursor }));
   }
 

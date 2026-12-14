@@ -3,8 +3,8 @@ import { deepEqual } from "@/import-export/deep-equal";
 
 /**
  * Ce que la synchronisation demande à un document (docs/adr/0075 et 0076) : un identifiant, la date
- * de sa dernière modification, et sa suppression logique. `Character` y répond ; `Spell` y répondra
- * quand il aura une date de modification.
+ * de sa dernière modification, et sa suppression logique. `Character` y répond. Un `Spell` peut ne
+ * pas avoir de date : son repository lui en donne une à la lecture (docs/adr/0079).
  */
 export interface SyncedDocument {
   id: string;
