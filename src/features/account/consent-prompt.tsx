@@ -170,7 +170,8 @@ export function ConsentPrompt({ user, onSend, onDecline, ...request }: ConsentPr
         <Button
           type="button"
           variant="ghost"
-          className={`w-fit ${WAITING}`}
+          // « Arrêter la synchronisation de cet appareil » ne tient pas sur une ligne à 320 px.
+          className={`h-auto min-h-8 w-fit max-w-full py-1 text-left whitespace-normal ${WAITING}`}
           aria-disabled={pending !== null}
           aria-describedby={declineHelpId}
           onClick={() => void run("decline", onDecline)}
