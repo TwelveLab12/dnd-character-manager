@@ -34,7 +34,13 @@ describe("AccountLink", () => {
     ).toBeInTheDocument();
 
     act(() =>
-      account.set({ status: "consent", user: SYNC_USER, localCount: 1, otherAccount: false }),
+      account.set({
+        status: "consent",
+        user: SYNC_USER,
+        localCounts: { spell: 1 },
+        alreadySyncing: true,
+        otherAccount: false,
+      }),
     );
     expect(screen.getByRole("link", { name: "Compte (accord attendu)" })).toBeInTheDocument();
   });

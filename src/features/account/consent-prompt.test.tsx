@@ -6,11 +6,12 @@ import { AccountSync } from "@/lib/sync/account-sync";
 import type { SyncedDocument } from "@/lib/sync/documents";
 import type { RemoteDocumentStore } from "@/lib/sync/remote";
 import { LocalStorageCharacterRepository } from "@/repositories/local-storage/local-storage-character-repository";
+import { LocalStorageSpellRepository } from "@/repositories/local-storage/local-storage-spell-repository";
 import { LocalStorageSyncStateStore } from "@/repositories/local-storage/local-storage-sync-state";
 import { AccountSyncProvider, RepositoryProvider } from "@/repositories/repository-provider";
 import { a11yViolations } from "@/test/a11y";
 import { FakeAuthService } from "@/test/fake-auth-service";
-import { makeTestCharacter } from "@/test/fixtures";
+import { makeTestCharacter, makeTestSpell } from "@/test/fixtures";
 import { AccountPage } from "./account-page";
 
 vi.mock("@/import-export/exporter", async (importOriginal) => ({
@@ -56,6 +57,7 @@ function renderPage({ signedIn = true } = {}) {
   const account = new AccountSync({
     auth,
     characters: new LocalStorageCharacterRepository(),
+    spells: new LocalStorageSpellRepository(),
     state,
     makeRemote: server.makeRemote,
     env: { isOnline: () => true, onOnlineChange: () => () => {}, onVisible: () => () => {} },
@@ -77,29 +79,54 @@ async function addCharacters(...names: string[]) {
   for (const name of names) await repository.create(makeTestCharacter({ id: name, name }));
 }
 
+async function addSpells(...names: string[]) {
+  await new LocalStorageSpellRepository().upsertMany(
+    names.map((name) => makeTestSpell({ id: name, name })),
+  );
+}
+
 describe("AccountPage : accord à la première connexion (#242)", () => {
   it("demande l'accord quand l'appareil a des personnages, et n'envoie rien avant", async () => {
     await addCharacters("Yomi", "Murrik");
     const { server, user } = renderPage();
 
-    await screen.findByRole("heading", { level: 2, name: "Personnages de cet appareil" });
+    await screen.findByRole("heading", { level: 2, name: "Données de cet appareil" });
     expect(screen.getByText(/Cet appareil contient 2 personnages\./)).toBeInTheDocument();
     expect(server.makeRemote).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Envoyer mes 2 personnages" }));
+    await user.click(screen.getByRole("button", { name: "Envoyer à mon compte" }));
 
     const heading = await screen.findByRole("heading", { level: 2, name: "Connecté" });
     expect(heading).toHaveFocus();
     await waitFor(() => expect(server.pushed.sort()).toEqual(["Murrik", "Yomi"]));
   });
 
-  it("dit le nombre au singulier pour un seul personnage", async () => {
+  it("compte les personnages et les sorts, au singulier comme au pluriel", async () => {
     await addCharacters("Yomi");
+    await addSpells("Soin", "Aide");
     renderPage();
     expect(
-      await screen.findByRole("button", { name: "Envoyer mon personnage" }),
+      await screen.findByText(/Cet appareil contient un personnage et 2 sorts\./),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Cet appareil contient un personnage\./)).toBeInTheDocument();
+    expect(screen.getByText(/Rien n’est envoyé avant votre réponse\./)).toBeInTheDocument();
+  });
+
+  it("demande l'accord pour les sorts d'un appareil déjà connecté (docs/adr/0079)", async () => {
+    await addCharacters("Yomi");
+    await addSpells("Soin");
+    await new LocalStorageSyncStateStore().grantConsent(USER_ID, ["character"]);
+    const { container, server, state, user } = renderPage();
+
+    expect(await screen.findByText(/Cet appareil contient un sort\./)).toBeInTheDocument();
+    expect(screen.getByText(/Ce compte synchronise déjà vos personnages\./)).toBeInTheDocument();
+    expect(screen.getByText(/rien n’est envoyé ni reçu, vos personnages compris/)).toBeVisible();
+    expect(await a11yViolations(container)).toEqual([]);
+    expect(server.makeRemote).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Envoyer à mon compte" }));
+    expect(await screen.findByRole("heading", { level: 2, name: "Connecté" })).toHaveFocus();
+    await waitFor(() => expect(server.pushed.sort()).toEqual(["Soin", "Yomi"]));
+    expect(await state.consentedKinds(USER_ID)).toEqual(new Set(["character", "spell"]));
   });
 
   it("« Ne pas synchroniser cet appareil » déconnecte, sans retenir d'accord", async () => {
@@ -108,19 +135,19 @@ describe("AccountPage : accord à la première connexion (#242)", () => {
 
     const decline = await screen.findByRole("button", { name: "Ne pas synchroniser cet appareil" });
     expect(decline).toHaveAccessibleDescription(
-      "Vous serez déconnecté ; vos personnages restent sur cet appareil.",
+      "Vous serez déconnecté ; vos personnages et vos sorts restent sur cet appareil.",
     );
     await user.click(decline);
 
     expect(await screen.findByRole("heading", { level: 2, name: "Se connecter" })).toHaveFocus();
     expect(await auth.getSession()).toBeNull();
-    expect(await state.hasConsent(USER_ID)).toBe(false);
+    expect(await state.consentedKinds(USER_ID)).toEqual(new Set());
     expect(server.makeRemote).not.toHaveBeenCalled();
   });
 
   it("signale un appareil déjà synchronisé avec un autre compte", async () => {
     await addCharacters("Yomi");
-    await new LocalStorageSyncStateStore().grantConsent("user-autre@example.com");
+    await new LocalStorageSyncStateStore().grantConsent("user-autre@example.com", ["character"]);
     renderPage();
 
     const warning = await screen.findByText(/a déjà été synchronisé avec un autre compte/);
@@ -138,7 +165,7 @@ describe("AccountPage : accord à la première connexion (#242)", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Déconnexion…");
     expect(decline).toHaveAttribute("aria-disabled", "true");
     expect(decline).toHaveFocus();
-    expect(screen.getByRole("button", { name: "Envoyer mon personnage" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Envoyer à mon compte" })).toHaveAttribute(
       "aria-disabled",
       "true",
     );
@@ -147,15 +174,15 @@ describe("AccountPage : accord à la première connexion (#242)", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "Se connecter" })).toHaveFocus();
   });
 
-  it("ne promet pas de retrouver des personnages quand l'appareil ne garde que des suppressions", async () => {
+  it("ne promet pas de retrouver du contenu quand l'appareil ne garde que des suppressions", async () => {
     await addCharacters("Yomi");
     await new LocalStorageCharacterRepository().delete("Yomi");
     renderPage();
 
     expect(
-      await screen.findByText(/leur suppression sera envoyée à ce compte/),
+      await screen.findByText(/ne garde que des personnages supprimés : leur suppression sera/),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/vous les retrouverez/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/se retrouve sur vos autres appareils/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Synchroniser cet appareil" })).toBeInTheDocument();
   });
 
@@ -170,7 +197,7 @@ describe("AccountPage : accord à la première connexion (#242)", () => {
     expect(filename).toBe("sauvegarde.json");
     expect(content).toContain('"Yomi"');
     expect(server.makeRemote).not.toHaveBeenCalled();
-    expect(screen.getByRole("heading", { level: 2, name: "Personnages de cet appareil" }));
+    expect(screen.getByRole("heading", { level: 2, name: "Données de cet appareil" }));
   });
 
   it("un appareil vide passe directement à « Connecté »", async () => {
@@ -181,17 +208,17 @@ describe("AccountPage : accord à la première connexion (#242)", () => {
 
   it("n'a pas de violation WCAG, et se valide au clavier", async () => {
     await addCharacters("Yomi", "Murrik");
-    await new LocalStorageSyncStateStore().grantConsent("user-autre@example.com");
+    await new LocalStorageSyncStateStore().grantConsent("user-autre@example.com", ["character"]);
     const { container, server, user } = renderPage();
     const heading = await screen.findByRole("heading", {
       level: 2,
-      name: "Personnages de cet appareil",
+      name: "Données de cet appareil",
     });
     expect(await a11yViolations(container)).toEqual([]);
 
     heading.focus();
     await user.tab();
-    expect(screen.getByRole("button", { name: "Envoyer mes 2 personnages" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Envoyer à mon compte" })).toHaveFocus();
     await user.keyboard("{Enter}");
 
     await screen.findByRole("heading", { level: 2, name: "Connecté" });

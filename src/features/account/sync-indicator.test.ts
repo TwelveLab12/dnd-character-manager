@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AccountState } from "@/lib/sync/account-sync";
 import type { SyncResult } from "@/lib/sync/sync";
+import { LocalStorageUnreadableError } from "@/lib/sync/sync";
 import type { SyncState } from "@/lib/sync/sync-controller";
 import { syncResult } from "@/test/fake-account-sync";
 import {
@@ -21,10 +22,6 @@ const sync = (state: Partial<SyncState<SyncResult>> = {}): SyncState<SyncResult>
   ...state,
 });
 
-class LocalStorageUnreadableError extends Error {
-  name = "LocalStorageUnreadableError";
-}
-
 describe("syncIndicator", () => {
   it("ne montre rien sans compte connecté", () => {
     for (const status of ["unavailable", "loading", "signed-out"] as const) {
@@ -33,7 +30,15 @@ describe("syncIndicator", () => {
   });
 
   it("signale un accord attendu", () => {
-    expect(syncIndicator({ status: "consent", user, localCount: 2, otherAccount: false })).toEqual({
+    expect(
+      syncIndicator({
+        status: "consent",
+        user,
+        localCounts: { character: 2 },
+        alreadySyncing: false,
+        otherAccount: false,
+      }),
+    ).toEqual({
       status: "consent",
     });
   });
@@ -52,13 +57,16 @@ describe("indicatorOfSync", () => {
     });
   });
 
-  it("signale les personnages écartés de la dernière passe", () => {
+  it("signale les documents écartés de la dernière passe, par sorte", () => {
     expect(
-      indicatorOfSync(sync({ lastResult: syncResult({ character: { invalid: 1, rejected: 2 } }) })),
+      indicatorOfSync(
+        sync({
+          lastResult: syncResult({ character: { pushed: 3 }, spell: { invalid: 1, rejected: 2 } }),
+        }),
+      ),
     ).toEqual({
       status: "skipped",
-      invalid: 1,
-      rejected: 2,
+      documents: [{ kind: "spell", invalid: 1, rejected: 2 }],
     });
   });
 
@@ -74,7 +82,12 @@ describe("indicatorOfSync", () => {
 
 describe("syncErrorMessage", () => {
   it("ne promet pas de nouvel essai quand le stockage de l'appareil ne se lit pas", () => {
-    expect(syncErrorMessage(new LocalStorageUnreadableError())).toMatchObject({
+    expect(syncErrorMessage(new LocalStorageUnreadableError("character"))).toEqual({
+      message: expect.stringMatching(/^les personnages .* Rien n'est envoyé ni reçu/),
+      retrying: false,
+    });
+    expect(syncErrorMessage(new LocalStorageUnreadableError("spell"))).toEqual({
+      message: expect.stringMatching(/^les sorts .* Vos personnages, eux, sont synchronisés\.$/),
       retrying: false,
     });
   });
@@ -129,9 +142,9 @@ describe("advanceAnnouncer", () => {
       "error",
       { onAccountPage: true },
     );
-    expect(onAccount.announcement?.text).toBe("La synchronisation de vos personnages a échoué.");
+    expect(onAccount.announcement?.text).toBe("La synchronisation a échoué.");
     expect(run("synced", "error")?.text).toBe(
-      "La synchronisation de vos personnages a échoué. Le détail est sur la page Compte.",
+      "La synchronisation a échoué. Le détail est sur la page Compte.",
     );
   });
 

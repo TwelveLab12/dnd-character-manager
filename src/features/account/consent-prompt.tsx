@@ -5,25 +5,18 @@ import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { downloadJson, exportBackupToJson } from "@/import-export/exporter";
 import type { AuthUser } from "@/lib/auth";
+import type { ConsentRequest, LocalCounts } from "@/lib/sync/consent";
 import { useCharacterRepository, useSpellRepository } from "@/repositories/repository-provider";
 import { authErrorMessage } from "./auth-error-message";
+import { contentOf, kindsOf } from "./document-labels";
 import { PendingIcon, WAITING } from "./pending";
 
-function sendLabel(localCount: number): string {
-  if (localCount === 0) return "Synchroniser cet appareil";
-  if (localCount === 1) return "Envoyer mon personnage";
-  return `Envoyer mes ${localCount} personnages`;
-}
-
-function countSentence(localCount: number): string {
-  if (localCount === 0) {
-    return "Cet appareil ne garde que des personnages supprimés : leur suppression sera envoyée à ce compte.";
-  }
-  const count =
-    localCount === 1
-      ? "Cet appareil contient un personnage."
-      : `Cet appareil contient ${localCount} personnages.`;
-  return `${count} Envoyés à ce compte, vous les retrouverez sur vos autres appareils.`;
+/** Ce que l'envoi emporte, et ce qu'il devient. */
+function contentSentence(localCounts: LocalCounts): string {
+  const content = contentOf(localCounts);
+  return content === null
+    ? `Cet appareil ne garde que ${kindsOf(localCounts)} supprimés : leur suppression sera envoyée à ce compte.`
+    : `Cet appareil contient ${content}. Une fois sur ce compte, ce contenu se retrouve sur vos autres appareils.`;
 }
 
 const BUSY = { send: "Envoi en cours…", decline: "Déconnexion…" } as const;
@@ -57,21 +50,22 @@ function ExportAllButton({ disabled }: { disabled: boolean }) {
   );
 }
 
-interface ConsentPromptProps {
+interface ConsentPromptProps extends ConsentRequest {
   user: AuthUser;
-  localCount: number;
-  otherAccount: boolean;
   onSend: () => Promise<void>;
   onDecline: () => Promise<void>;
 }
 
 /**
- * Première connexion sur un appareil qui a déjà des personnages (#242) : rien ne part ni n'arrive
- * avant la réponse. Refuser déconnecte. Le titre de la section est posé par la page.
+ * Première connexion sur un appareil qui a déjà des personnages ou des sorts (#242) : rien ne part
+ * ni n'arrive avant la réponse. Refuser déconnecte. La question revient une fois sur un appareil déjà
+ * connecté, pour ses sorts : le premier accord les excluait (docs/adr/0079). Le titre de la section
+ * est posé par la page.
  */
 export function ConsentPrompt({
   user,
-  localCount,
+  localCounts,
+  alreadySyncing,
   otherAccount,
   onSend,
   onDecline,
@@ -99,19 +93,28 @@ export function ConsentPrompt({
         Vous êtes connecté avec l&rsquo;adresse{" "}
         <strong className="font-semibold wrap-anywhere">{user.email ?? "inconnue"}</strong>.
       </p>
-      <p>{countSentence(localCount)} Rien n&rsquo;est envoyé avant votre réponse.</p>
+      {alreadySyncing && (
+        <p>
+          Ce compte synchronise déjà vos personnages. Il peut maintenant garder aussi vos sorts.
+        </p>
+      )}
+      <p>
+        {contentSentence(localCounts)}{" "}
+        {alreadySyncing
+          ? "En attendant votre réponse, rien n’est envoyé ni reçu, vos personnages compris."
+          : "Rien n’est envoyé avant votre réponse."}
+      </p>
       {otherAccount && (
         <p className="flex items-start gap-2 rounded-md border p-3">
           <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
           <span>
             <strong className="font-semibold">Attention :</strong> cet appareil a déjà été
-            synchronisé avec un autre compte. Ses personnages s&rsquo;ajouteront à ceux de ce
-            compte.
+            synchronisé avec un autre compte. Son contenu s&rsquo;ajoutera à celui de ce compte.
           </span>
         </p>
       )}
       <p className="text-sm text-muted-foreground">
-        Les sorts que vous avez ajoutés et l&rsquo;historique de jeu restent sur cet appareil.
+        L&rsquo;historique de jeu, lui, reste sur cet appareil.
       </p>
 
       <div className="flex flex-wrap gap-2">
@@ -122,7 +125,7 @@ export function ConsentPrompt({
           onClick={() => void run("send", onSend)}
         >
           {pending === "send" ? <PendingIcon visible /> : <CloudUpload aria-hidden />}
-          {sendLabel(localCount)}
+          {contentOf(localCounts) === null ? "Synchroniser cet appareil" : "Envoyer à mon compte"}
         </Button>
         <ExportAllButton disabled={pending !== null} />
       </div>
@@ -140,7 +143,7 @@ export function ConsentPrompt({
           Ne pas synchroniser cet appareil
         </Button>
         <p id={declineHelpId} className="text-sm text-muted-foreground">
-          Vous serez déconnecté ; vos personnages restent sur cet appareil.
+          Vous serez déconnecté ; vos personnages et vos sorts restent sur cet appareil.
         </p>
       </div>
 

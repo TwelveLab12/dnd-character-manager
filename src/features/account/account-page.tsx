@@ -105,7 +105,7 @@ function viewOf(account: AccountState, session: SessionState): View {
 
 const SECTION_TITLES: Record<Exclude<View["status"], "loading">, string> = {
   "signed-out": "Se connecter",
-  consent: "Personnages de cet appareil",
+  consent: "Données de cet appareil",
   "signed-in": "Connecté",
 };
 
@@ -143,8 +143,8 @@ export function AccountPage({ auth: injected }: { auth?: AuthService | null }) {
       </div>
 
       <p className="text-sm text-muted-foreground">
-        Un compte retrouve vos personnages sur tous vos appareils. Il est facultatif : sans compte,
-        ils restent sur cet appareil. Les comptes sont ouverts sur invitation.
+        Un compte retrouve vos personnages et vos sorts sur tous vos appareils. Il est facultatif :
+        sans compte, ils restent sur cet appareil. Les comptes sont ouverts sur invitation.
       </p>
 
       {auth === null ? (
@@ -166,7 +166,8 @@ export function AccountPage({ auth: injected }: { auth?: AuthService | null }) {
           ) : view.status === "consent" && account ? (
             <ConsentPrompt
               user={view.user}
-              localCount={view.localCount}
+              localCounts={view.localCounts}
+              alreadySyncing={view.alreadySyncing}
               otherAccount={view.otherAccount}
               onSend={account.grantConsent}
               onDecline={account.signOut}

@@ -1,0 +1,32 @@
+import type { LocalCounts } from "@/lib/sync/consent";
+import { CHARACTER_KIND, SPELL_KIND, type DocumentKind } from "@/lib/sync/kinds";
+
+/** Les sortes synchronisées telles que le joueur les nomme, dans l'ordre où on les cite. */
+const NOUNS: readonly { kind: DocumentKind; one: string; many: string }[] = [
+  { kind: CHARACTER_KIND, one: "personnage", many: "personnages" },
+  { kind: SPELL_KIND, one: "sort", many: "sorts" },
+];
+
+const nounsOf = (kind: DocumentKind) => NOUNS.find((noun) => noun.kind === kind)!;
+
+const joined = (parts: readonly string[]) => parts.join(" et ");
+
+/** « Un personnage », « 3 sorts » : en début de phrase. */
+export function countOf(kind: DocumentKind, count: number): string {
+  const { one, many } = nounsOf(kind);
+  return count === 1 ? `Un ${one}` : `${count} ${many}`;
+}
+
+/** « 4 personnages et un sort », ou `null` quand il n'y a rien de visible. */
+export function contentOf(counts: LocalCounts): string | null {
+  const parts = NOUNS.flatMap(({ kind, one, many }) => {
+    const count = counts[kind] ?? 0;
+    return count === 0 ? [] : [count === 1 ? `un ${one}` : `${count} ${many}`];
+  });
+  return parts.length > 0 ? joined(parts) : null;
+}
+
+/** « des personnages et des sorts » : les sortes citées, sans leur nombre. */
+export function kindsOf(counts: LocalCounts): string {
+  return joined(NOUNS.flatMap(({ kind, many }) => (kind in counts ? [`des ${many}`] : [])));
+}

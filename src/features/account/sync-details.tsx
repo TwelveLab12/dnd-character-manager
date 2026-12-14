@@ -5,23 +5,23 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { SyncResult } from "@/lib/sync/sync";
 import type { SyncState } from "@/lib/sync/sync-controller";
+import { countOf } from "./document-labels";
 import { WAITING } from "./pending";
 import { SyncIcon } from "./sync-icon";
 import {
   announcementText,
   indicatorOfSync,
+  type SkippedDocuments,
   type SyncIndicator,
   type SyncIndicatorStatus,
 } from "./sync-indicator";
 
-const someCharacters = (count: number) => (count === 1 ? "Un personnage" : `${count} personnages`);
-
 function statusSentence(indicator: SyncIndicator): string {
   switch (indicator.status) {
     case "synced":
-      return "Vos personnages sont synchronisés avec ce compte.";
+      return "Vos personnages et vos sorts sont synchronisés avec ce compte.";
     case "skipped":
-      return "Vos autres personnages sont synchronisés avec ce compte.";
+      return "Vos autres personnages et sorts sont synchronisés avec ce compte.";
     case "syncing":
     case "consent":
       return "Synchronisation en cours…";
@@ -34,17 +34,20 @@ function statusSentence(indicator: SyncIndicator): string {
   }
 }
 
-/** Les personnages écartés par la dernière passe, et ce qu'ils deviennent. */
-function skippedSentences({ invalid, rejected }: { invalid: number; rejected: number }) {
+/**
+ * Les documents d'une sorte écartés par la dernière passe, et ce qu'ils deviennent. « Personnage » et
+ * « sort » s'accordent au masculin.
+ */
+function skippedSentences({ kind, invalid, rejected }: SkippedDocuments) {
   const sentences: string[] = [];
   if (invalid > 0) {
     sentences.push(
-      `${someCharacters(invalid)} du compte ${invalid === 1 ? "ne se lit" : "ne se lisent"} pas avec cette version de l'application : ${invalid === 1 ? "il reste" : "ils restent"} sur le compte.`,
+      `${countOf(kind, invalid)} du compte ${invalid === 1 ? "ne se lit" : "ne se lisent"} pas avec cette version de l'application : ${invalid === 1 ? "il reste" : "ils restent"} sur le compte.`,
     );
   }
   if (rejected > 0) {
     sentences.push(
-      `${someCharacters(rejected)} de cet appareil ${rejected === 1 ? "est refusé" : "sont refusés"} par le serveur, sans doute parce qu'${rejected === 1 ? "il dépasse" : "ils dépassent"} 1 Mo : ${rejected === 1 ? "il reste" : "ils restent"} sur cet appareil.`,
+      `${countOf(kind, rejected)} de cet appareil ${rejected === 1 ? "est refusé" : "sont refusés"} par le serveur, sans doute parce qu'${rejected === 1 ? "il dépasse" : "ils dépassent"} 1 Mo : ${rejected === 1 ? "il reste" : "ils restent"} sur cet appareil.`,
     );
   }
   return sentences;
@@ -74,7 +77,7 @@ function manualOutcome(indicator: SyncIndicator): string {
     case "synced":
       return "Synchronisation terminée.";
     case "skipped":
-      return "Synchronisation terminée, des personnages restent écartés.";
+      return "Synchronisation terminée, des personnages ou des sorts restent écartés.";
     default:
       return statusSentence(indicator);
   }
@@ -99,7 +102,7 @@ export function SyncDetails({
   const indicator = indicatorOfSync(sync);
   const busy = indicator.status === "syncing" || indicator.status === "offline";
   // Une passe demandée annonce toujours sa fin (RGAA 7.5) : sinon, un échec répété ou des
-  // personnages toujours écartés ne diraient rien à qui vient d'appuyer.
+  // documents toujours écartés ne diraient rien à qui vient d'appuyer.
   const [manual, setManual] = useState<Manual>({ phase: "idle" });
   const [outcome, setOutcome] = useState<{ text: string; count: number } | null>(null);
   if (manual.phase === "requested" && indicator.status === "syncing") {
@@ -130,7 +133,7 @@ export function SyncDetails({
       </p>
       {indicator.status === "skipped" && (
         <ul className="grid list-disc gap-1 pl-10 text-sm">
-          {skippedSentences(indicator).map((sentence) => (
+          {indicator.documents.flatMap(skippedSentences).map((sentence) => (
             <li key={sentence}>{sentence}</li>
           ))}
         </ul>
