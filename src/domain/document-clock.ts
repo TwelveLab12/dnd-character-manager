@@ -18,8 +18,8 @@ export function nextUpdatedAt(previous: string | undefined, now: Date = new Date
 /**
  * La date d'un document qui n'en a pas (docs/adr/0079) : avant toute date réelle, et la même sur tous
  * les appareils. Un document sans date perd donc contre toute version datée, et deux copies
- * identiques sans date sont déjà à jour. Calculée à la lecture, jamais écrite dans le stockage de
- * l'appareil : un champ facultatif ne demande pas de migration (docs/adr/0023).
+ * identiques sans date sont déjà à jour. Calculée à la lecture : un champ facultatif ne demande pas
+ * de migration (docs/adr/0023). Le stockage ne la porte que pour une version reçue du serveur.
  */
 export const UNDATED_AT = "1970-01-01T00:00:00.000Z";
 

@@ -180,7 +180,7 @@ describe("AccountPage : accord à la première connexion (#242)", () => {
     renderPage();
 
     expect(
-      await screen.findByText(/ne garde que des personnages supprimés : leur suppression sera/),
+      await screen.findByText(/les personnages ont été supprimés : leur suppression sera envoyée/),
     ).toBeInTheDocument();
     expect(screen.queryByText(/se retrouve sur vos autres appareils/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Synchroniser cet appareil" })).toBeInTheDocument();

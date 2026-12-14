@@ -26,7 +26,7 @@ export function contentOf(counts: LocalCounts): string | null {
   return parts.length > 0 ? joined(parts) : null;
 }
 
-/** « des personnages et des sorts » : les sortes citées, sans leur nombre. */
+/** « les personnages et les sorts » : les sortes citées, sans leur nombre. */
 export function kindsOf(counts: LocalCounts): string {
-  return joined(NOUNS.flatMap(({ kind, many }) => (kind in counts ? [`des ${many}`] : [])));
+  return joined(NOUNS.flatMap(({ kind, many }) => (kind in counts ? [`les ${many}`] : [])));
 }

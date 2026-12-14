@@ -15,7 +15,7 @@ import { PendingIcon, WAITING } from "./pending";
 function contentSentence(localCounts: LocalCounts): string {
   const content = contentOf(localCounts);
   return content === null
-    ? `Cet appareil ne garde que ${kindsOf(localCounts)} supprimés : leur suppression sera envoyée à ce compte.`
+    ? `Sur cet appareil, ${kindsOf(localCounts)} ont été supprimés : leur suppression sera envoyée à ce compte.`
     : `Cet appareil contient ${content}. Une fois sur ce compte, ce contenu se retrouve sur vos autres appareils.`;
 }
 
