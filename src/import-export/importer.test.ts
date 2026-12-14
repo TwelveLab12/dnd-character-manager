@@ -39,6 +39,28 @@ describe("previewSpellImport", () => {
   });
 });
 
+describe("previewSpellImport : dates de synchronisation (docs/adr/0079)", () => {
+  const at = "2026-12-10T00:00:00.000Z";
+
+  it("classifies an undated file identical to a dated library as identical", () => {
+    const existing = makeTestSpell({ id: "fireball", updatedAt: at });
+    const [row] = previewSpellImport([makeTestSpell({ id: "fireball" })], [existing]);
+    expect(row?.status).toBe("identical");
+  });
+
+  it("flags an update older than the spell on this device, only between two known dates", () => {
+    const existing = makeTestSpell({ id: "fireball", updatedAt: at });
+    const changed = makeTestSpell({ id: "fireball", level: 5 });
+    const [older, undated] = previewSpellImport(
+      [{ ...changed, updatedAt: "2026-12-01T00:00:00.000Z" }, changed],
+      [existing],
+    );
+    expect(older).toMatchObject({ status: "update", older: true });
+    expect(undated?.status).toBe("update");
+    expect(undated?.older).toBeUndefined();
+  });
+});
+
 describe("parseSpellImportEntries", () => {
   it("accepts a { spells: [...] } wrapper", () => {
     const result = parseSpellImportEntries(JSON.stringify({ spells: [{ name: "A" }] }));

@@ -21,6 +21,19 @@ describe("spellSchema", () => {
     expect(parsed.classes).toEqual([]);
   });
 
+  it("keeps unknown fields, at every level (docs/adr/0075, règle c)", () => {
+    const spell = {
+      ...makeTestSpell(),
+      futureField: { nested: true },
+      components: { verbal: true, somatic: false, material: false, futureComponent: "runes" },
+    };
+    expect(spellSchema.parse(spell)).toEqual(spell);
+  });
+
+  it("leaves a missing date missing: it is unknown, not the import time (docs/adr/0079)", () => {
+    expect(spellSchema.parse(makeTestSpell())).not.toHaveProperty("updatedAt");
+  });
+
   it("rejects a spell level outside 0-9", () => {
     expect(() => spellSchema.parse(makeTestSpell({ level: 10 }))).toThrow();
   });

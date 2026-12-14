@@ -121,7 +121,7 @@ export function ImportBackupDialog({
   const importableCharacters = characterRows?.filter(hasEntity).map((row) => row.entity) ?? [];
   const importableSpells = spellRows?.filter(hasEntity).map((row) => row.entity) ?? [];
   const analyzed = characterRows !== null || spellRows !== null;
-  const olderCount = countOlderRows(characterRows);
+  const olderCount = countOlderRows(characterRows) + countOlderRows(spellRows);
 
   async function handleImport() {
     const [characterResult, spellResult] = await Promise.all([

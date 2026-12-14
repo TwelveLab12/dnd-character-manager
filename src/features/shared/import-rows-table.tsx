@@ -68,8 +68,8 @@ export function OlderRowsWarning({ id, count }: { id: string; count: number }) {
     <p id={id} className="flex items-start gap-1 text-sm">
       <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
       {count === 1
-        ? "1 fiche importée est plus ancienne que celle de cet appareil, qu’elle remplacera."
-        : `${count} fiches importées sont plus anciennes que celles de cet appareil, qu’elles remplaceront.`}
+        ? "1 version importée est plus ancienne que celle de cet appareil, qu’elle remplacera."
+        : `${count} versions importées sont plus anciennes que celles de cet appareil, qu’elles remplaceront.`}
     </p>
   );
 }

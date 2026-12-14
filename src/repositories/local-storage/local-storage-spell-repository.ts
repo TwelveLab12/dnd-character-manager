@@ -1,40 +1,23 @@
 import type { Spell } from "@/domain/spell";
-import type { SpellRepository, UpsertManyResult } from "../contracts/spell-repository";
+import { sameContent } from "@/import-export/same-content";
+import type { SpellRepository } from "../contracts/spell-repository";
 import { LocalStorageClient } from "./local-storage-client";
+import { LocalStorageDocumentRepository } from "./local-storage-document-repository";
 
-export class LocalStorageSpellRepository implements SpellRepository {
-  private readonly store = new LocalStorageClient<Spell[]>("spells", []);
-
-  async list(): Promise<Spell[]> {
-    return this.store.read();
-  }
-
-  async getById(id: string): Promise<Spell | null> {
-    return this.store.read().find((spell) => spell.id === id) ?? null;
-  }
-
-  async upsertMany(spells: Spell[]): Promise<UpsertManyResult> {
-    const byId = new Map(this.store.read().map((spell) => [spell.id, spell]));
-    let added = 0;
-    let updated = 0;
-    for (const spell of spells) {
-      if (byId.has(spell.id)) {
-        updated += 1;
-      } else {
-        added += 1;
-      }
-      byId.set(spell.id, spell);
-    }
-    this.store.write([...byId.values()]);
-    return { added, updated, skipped: 0 };
-  }
-
-  async delete(id: string): Promise<void> {
-    const spells = this.store.read();
-    this.store.write(spells.filter((spell) => spell.id !== id));
-  }
-
-  async clear(): Promise<void> {
-    this.store.write([]);
+/**
+ * La bibliothèque de sorts de l'appareil (docs/adr/0079). Les dates (`updatedAt`, `deletedAt`) ne
+ * changent pas la version du format : leur absence vaut « date inconnue » et « non supprimé ».
+ */
+export class LocalStorageSpellRepository
+  extends LocalStorageDocumentRepository<Spell>
+  implements SpellRepository
+{
+  /** `storage` et `now` simulent un autre appareil dans les tests. */
+  constructor({ storage, now }: { storage?: Storage; now?: () => Date } = {}) {
+    super(new LocalStorageClient<Spell[]>("spells", [], { storage }), {
+      label: "sorts",
+      isIdentical: sameContent,
+      now,
+    });
   }
 }

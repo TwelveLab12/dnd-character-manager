@@ -27,4 +27,12 @@ export interface Spell {
   higherLevel?: string;
   classes: string[];
   source?: string;
+  /**
+   * Dernière modification, pour la synchronisation (docs/adr/0079). Absente d'un sort importé d'un
+   * fichier sans dates, ou avant que les sorts se synchronisent : sa date est alors inconnue
+   * (`UNDATED_AT`, src/domain/document-clock.ts).
+   */
+  updatedAt?: string;
+  /** Suppression logique (docs/adr/0075, règle a) : les repositories ne rendent pas ces sorts. */
+  deletedAt?: string;
 }

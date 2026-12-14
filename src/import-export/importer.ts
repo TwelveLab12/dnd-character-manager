@@ -1,4 +1,6 @@
+import { compareUpdatedAt } from "@/domain/document-clock";
 import type { Spell } from "@/domain/spell";
+import { sameContent } from "./same-content";
 import { spellSchema } from "./schemas/spell-schema";
 import { parseImportEntries } from "./parse-import-entries";
 import type { ImportRow } from "./preview-import";
@@ -24,6 +26,15 @@ function fillDefaultSpellId(raw: unknown): unknown {
   return { ...record, id: slugify(record.name) };
 }
 
+/** Seulement entre deux dates connues : un fichier sans dates ne dit pas s'il est plus ancien. */
+function isOlderSpell(incoming: Spell, current: Spell): boolean {
+  return (
+    incoming.updatedAt !== undefined &&
+    current.updatedAt !== undefined &&
+    compareUpdatedAt(incoming.updatedAt, current.updatedAt) < 0
+  );
+}
+
 export function previewSpellImport(
   rawEntries: unknown[],
   existingSpells: Spell[],
@@ -32,6 +43,8 @@ export function previewSpellImport(
     schema: spellSchema,
     existing: existingSpells,
     fillDefaults: fillDefaultSpellId,
+    isIdentical: sameContent,
+    isOlder: isOlderSpell,
   });
 }
 

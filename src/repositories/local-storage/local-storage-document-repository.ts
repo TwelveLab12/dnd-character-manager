@@ -1,12 +1,26 @@
-import { nextUpdatedAt } from "@/domain/document-clock";
+import { nextUpdatedAt, UNDATED_AT } from "@/domain/document-clock";
 import { remoteVersionWins, type LocalDocuments, type SyncedDocument } from "@/lib/sync/documents";
 import type { UpsertManyResult } from "../contracts/upsert-many-result";
 import type { LocalStorageClient } from "./local-storage-client";
 
-const isLive = (document: SyncedDocument) => document.deletedAt === undefined;
+/** Un document tel que l'appareil le garde : sa date peut manquer (sorts, docs/adr/0079). */
+export interface StoredDocument {
+  id: string;
+  updatedAt?: string;
+  deletedAt?: string;
+}
+
+/** Le même document vu par la synchronisation, qui a toujours besoin d'une date. */
+type Dated<T> = T & SyncedDocument;
+
+function dated<T extends StoredDocument>(document: T): Dated<T> {
+  return { ...document, updatedAt: document.updatedAt ?? UNDATED_AT };
+}
+
+const isLive = (document: StoredDocument) => document.deletedAt === undefined;
 
 /** Retire la suppression logique : un document enregistré ou importé est visible. */
-export function withoutDeletion<T extends SyncedDocument>(document: T): T {
+export function withoutDeletion<T extends StoredDocument>(document: T): T {
   const { deletedAt: _deletedAt, ...rest } = document;
   // `deletedAt` est facultatif : le document sans lui reste un `T`, ce que le type ne sait pas dire.
   return rest as unknown as T;
@@ -27,8 +41,8 @@ export interface LocalStorageDocumentOptions<T> {
  * serveur écrite telle quelle. Chaque repository y ajoute ce qui lui est propre.
  */
 export abstract class LocalStorageDocumentRepository<
-  T extends SyncedDocument,
-> implements LocalDocuments<T> {
+  T extends StoredDocument,
+> implements LocalDocuments<Dated<T>> {
   protected readonly store: LocalStorageClient<T[]>;
   private readonly label: string;
   private readonly isIdentical: (stored: T, incoming: T) => boolean;
@@ -83,7 +97,7 @@ export abstract class LocalStorageDocumentRepository<
    * Import (docs/adr/0075, règle d, précisée par docs/adr/0078) : un document qui en remplace un de
    * l'appareil, supprimé compris, compte comme une modification faite à cet instant, pour qu'une
    * sauvegarde restaure sur tous les appareils du compte. Un document identique n'est pas réécrit ;
-   * un document nouveau garde sa date. Un document importé n'est jamais supprimé.
+   * un document nouveau garde sa date, ou son absence de date. Un document importé n'est jamais supprimé.
    */
   async upsertMany(documents: T[]): Promise<UpsertManyResult> {
     const byId = new Map(this.store.read().map((document) => [document.id, document]));
@@ -123,19 +137,19 @@ export abstract class LocalStorageDocumentRepository<
 
   // --- Synchronisation (docs/adr/0078) : hors du contrat des stores, réservé au moteur. ---------
 
-  async inspectAll(): Promise<{ documents: T[]; readable: boolean }> {
+  async inspectAll(): Promise<{ documents: Dated<T>[]; readable: boolean }> {
     const { data, readable } = this.store.inspect();
-    return { documents: data, readable };
+    return { documents: data.map(dated), readable };
   }
 
-  async applyRemote(document: T): Promise<boolean> {
+  async applyRemote(document: Dated<T>): Promise<boolean> {
     const { data: documents, readable } = this.store.inspect();
     if (!readable) {
       throw new Error(`Stockage local des ${this.label} illisible : rien n'est écrit par-dessus.`);
     }
     const index = documents.findIndex((existing) => existing.id === document.id);
     const existing = documents[index];
-    if (!remoteVersionWins(existing, document)) return false;
+    if (!remoteVersionWins(existing && dated(existing), document)) return false;
     // Telle quelle, `updatedAt` compris : passer par une écriture locale en ferait une modification.
     const next = [...documents];
     if (existing) next[index] = document;

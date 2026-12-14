@@ -8,6 +8,11 @@ export interface SpellStoreState {
   isLoading: boolean;
   error: string | null;
   load: () => Promise<void>;
+  /**
+   * Relit le repository sans écran de chargement, après une version reçue d'un autre appareil
+   * (docs/adr/0075, règle b).
+   */
+  refresh: () => Promise<void>;
   upsertMany: (spells: Spell[]) => Promise<UpsertManyResult>;
   remove: (id: string) => Promise<void>;
 }
@@ -35,13 +40,19 @@ export function createSpellStore(repository: SpellRepository): SpellStoreHook {
       }
     },
 
+    refresh: async () => {
+      try {
+        set({ spells: await repository.list(), error: null });
+      } catch (error) {
+        set({ error: toErrorMessage(error) });
+      }
+    },
+
     upsertMany: async (spells) => {
       const result = await repository.upsertMany(spells);
-      const byId = new Map(get().spells.map((spell) => [spell.id, spell]));
-      for (const spell of spells) {
-        byId.set(spell.id, spell);
-      }
-      set({ spells: [...byId.values()] });
+      // Relu plutôt que fusionné : le repository date à l'instant présent un sort qui en remplace
+      // un, et restaure un sort supprimé (docs/adr/0075, règle d).
+      set({ spells: await repository.list() });
       return result;
     },
 
