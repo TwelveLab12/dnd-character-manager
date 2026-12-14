@@ -117,6 +117,28 @@ describe("sorts entre deux appareils", () => {
     ]);
   });
 
+  it("une suppression plus ancienne que la version du compte ne l'efface pas (#254)", async () => {
+    const a = device();
+    const b = device();
+    await a.spells.upsertMany([spell("soin"), spell("aide")]);
+    await b.spells.upsertMany([spell("soin"), spell("aide")]);
+    b.setClock(T1);
+    await b.spells.delete("soin");
+    await b.spells.delete("aide");
+    a.setClock(T2);
+    await a.spells.upsertMany([spell("soin", { description: "Modifiée depuis" })]);
+    await a.sync();
+    await b.sync();
+    await a.sync();
+
+    // Ce que l'écran d'accord annonce : supprimé partout, sauf ce que le compte a modifié depuis.
+    for (const d of [a, b]) {
+      expect((await d.spells.list()).map((s) => [s.id, s.description])).toEqual([
+        ["soin", "Modifiée depuis"],
+      ]);
+    }
+  });
+
   it("réimporter le même fichier sans dates ne renvoie rien", async () => {
     const a = device();
     const file = [spell("soin"), spell("aide")];

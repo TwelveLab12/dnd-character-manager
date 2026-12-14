@@ -25,6 +25,12 @@ export interface ConsentRequest {
    * quand il ne reste que des suppressions.
    */
   localCounts: LocalCounts;
+  /**
+   * Par sorte en attente d'accord, le nombre de suppressions qui partiraient aussi ; une sorte sans
+   * suppression n'y est pas. C'est un maximum : le serveur ignore celles d'un document modifié depuis,
+   * et le compte n'a peut-être jamais eu les autres.
+   */
+  deletedCounts: LocalCounts;
   /** Les sortes en attente d'accord dont le stockage ne se lit pas : elles ne partiraient pas. */
   unreadable: readonly DocumentKind[];
   /** Ce compte synchronise déjà d'autres sortes sur cet appareil : la question les complète. */
@@ -50,12 +56,15 @@ export async function checkConsent(
   if (missing.length === 0) return { status: "granted" };
 
   const localCounts: LocalCounts = {};
+  const deletedCounts: LocalCounts = {};
   const unreadable: DocumentKind[] = [];
   for (const { kind, local } of missing) {
     const { documents, readable } = await local.inspectAll();
     if (!readable) unreadable.push(kind);
     else if (documents.length > 0) {
-      localCounts[kind] = documents.filter((document) => document.deletedAt === undefined).length;
+      const visible = documents.filter((document) => document.deletedAt === undefined).length;
+      localCounts[kind] = visible;
+      if (visible < documents.length) deletedCounts[kind] = documents.length - visible;
     }
   }
   if (Object.keys(localCounts).length + unreadable.length === 0) {
@@ -68,6 +77,7 @@ export async function checkConsent(
   return {
     status: "needed",
     localCounts,
+    deletedCounts,
     unreadable,
     alreadySyncing: consented.size > 0,
     otherAccount: await consent.consentedByOtherAccount(userId),

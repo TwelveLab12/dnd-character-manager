@@ -11,6 +11,7 @@ import type { SyncResult } from "@/lib/sync/sync";
 import type { SyncState } from "@/lib/sync/sync-controller";
 import { useAccountSync } from "@/repositories/repository-provider";
 import { BackLink } from "@/features/shared/back-link";
+import { contentOf } from "@/features/shared/document-labels";
 import { FullscreenToggle } from "@/features/shared/fullscreen-toggle";
 import { authErrorMessage } from "./auth-error-message";
 import { ConsentPrompt } from "./consent-prompt";
@@ -103,11 +104,19 @@ function viewOf(account: AccountState, session: SessionState): View {
   }
 }
 
-const SECTION_TITLES: Record<Exclude<View["status"], "loading">, string> = {
-  "signed-out": "Se connecter",
-  consent: "Envoyer les données de cet appareil ?",
-  "signed-in": "Connecté",
-};
+/** Le titre de la section ; pour l'accord, le même verbe que le bouton de `ConsentPrompt`. */
+function sectionTitle(view: Exclude<View, { status: "loading" }>): string {
+  switch (view.status) {
+    case "signed-out":
+      return "Se connecter";
+    case "consent":
+      return contentOf(view.localCounts) === null
+        ? "Synchroniser cet appareil ?"
+        : "Réunir cet appareil et votre compte ?";
+    case "signed-in":
+      return "Connecté";
+  }
+}
 
 /**
  * Page « Compte » (docs/adr/0077) : connexion par code reçu par e-mail, et déconnexion. Elle
@@ -154,7 +163,7 @@ export function AccountPage({ auth: injected }: { auth?: AuthService | null }) {
       ) : (
         <section aria-labelledby="compte-etat" className="grid gap-4">
           <SectionTitle id="compte-etat" ref={headingRef} tabIndex={-1}>
-            {SECTION_TITLES[view.status]}
+            {sectionTitle(view)}
           </SectionTitle>
           {view.status === "signed-in" ? (
             <SignedIn
@@ -167,6 +176,7 @@ export function AccountPage({ auth: injected }: { auth?: AuthService | null }) {
             <ConsentPrompt
               user={view.user}
               localCounts={view.localCounts}
+              deletedCounts={view.deletedCounts}
               unreadable={view.unreadable}
               alreadySyncing={view.alreadySyncing}
               otherAccount={view.otherAccount}

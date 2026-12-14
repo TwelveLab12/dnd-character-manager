@@ -11,6 +11,11 @@ const nounsOf = (kind: DocumentKind) => NOUNS.find((noun) => noun.kind === kind)
 
 const joined = (parts: readonly string[]) => parts.join(" et ");
 
+/** Le nombre de documents, toutes sortes confondues : pour accorder la phrase qui les cite. */
+export function totalOf(counts: LocalCounts): number {
+  return Object.values(counts).reduce((total, count) => total + count, 0);
+}
+
 /** « Un personnage », « 3 sorts » : en début de phrase. */
 export function countOf(kind: DocumentKind, count: number): string {
   const { one, many } = nounsOf(kind);
@@ -24,6 +29,12 @@ export function contentOf(counts: LocalCounts): string | null {
     return count === 0 ? [] : [count === 1 ? `un ${one}` : `${count} ${many}`];
   });
   return parts.length > 0 ? joined(parts) : null;
+}
+
+/** « un personnage ou un sort » : l'une des sortes visibles, ou `null` quand il n'y en a aucune. */
+export function anyOf(counts: LocalCounts): string | null {
+  const parts = NOUNS.flatMap(({ kind, one }) => ((counts[kind] ?? 0) > 0 ? [`un ${one}`] : []));
+  return parts.length > 0 ? parts.join(" ou ") : null;
 }
 
 /** « les personnages et les sorts » : les sortes citées, ou `null` quand il n'y en a aucune. */

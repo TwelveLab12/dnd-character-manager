@@ -1,33 +1,52 @@
 "use client";
 
-import { CloudUpload, Download, LogOut, TriangleAlert } from "lucide-react";
+import { Download, LogOut, RefreshCw, TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { downloadJson, exportBackupToJson } from "@/import-export/exporter";
 import type { AuthUser } from "@/lib/auth";
-import { contentOf, kindsOf } from "@/features/shared/document-labels";
+import { anyOf, contentOf, kindsOf, totalOf } from "@/features/shared/document-labels";
 import type { ConsentRequest } from "@/lib/sync/consent";
 import { useCharacterRepository, useSpellRepository } from "@/repositories/repository-provider";
 import { authErrorMessage } from "./auth-error-message";
 import { PendingIcon, WAITING } from "./pending";
 
-/** Ce que l'envoi emporte, et ce qu'il devient. */
+/** Ce que l'appareil contient, et ce que l'accord en fait : une fusion, jamais un remplacement. */
 function contentSentences({ localCounts, unreadable }: ConsentRequest): string {
   const content = contentOf(localCounts);
-  const deleted = kindsOf((kind) => localCounts[kind] === 0);
   const broken = kindsOf((kind) => unreadable.includes(kind));
   return [
     content &&
-      `Cet appareil contient ${content}. Une fois sur ce compte, ce contenu se retrouve sur vos autres appareils.`,
-    deleted &&
-      `Sur cet appareil, ${deleted} ont été supprimés : leur suppression sera envoyée à ce compte.`,
-    broken && `Sur cet appareil, ${broken} ne se lisent pas : ils ne seront pas envoyés.`,
+      `Cet appareil contient ${content}. Ce contenu sera réuni avec celui de votre compte : ce qui manque d'un côté est ajouté depuis l'autre, et vos autres appareils le reçoivent aussi.`,
+    broken && `Sur cet appareil, ${broken} ne se lisent pas : ils ne seront ni envoyés ni reçus.`,
   ]
     .filter(Boolean)
     .join(" ");
 }
 
-const BUSY = { send: "Envoi en cours…", decline: "Déconnexion…" } as const;
+/**
+ * Quelle version reste quand les deux côtés ont le même document (docs/adr/0075, règle c). Dire « la
+ * plus récente » serait faux : entre deux sorts sans date, celui du compte gagne, même si l'appareil a
+ * importé le sien plus tard (docs/adr/0079).
+ */
+function conflictSentence({ localCounts }: ConsentRequest): string | null {
+  const either = anyOf(localCounts);
+  return (
+    either &&
+    `Si ${either} diffère d'un côté à l'autre, la version modifiée en dernier est gardée ; dans le doute, celle du compte.`
+  );
+}
+
+/** Les suppressions partent aussi, même quand il reste des documents visibles (#254). */
+function deletionSentence({ deletedCounts }: ConsentRequest): string | null {
+  const deleted = contentOf(deletedCounts);
+  if (deleted === null) return null;
+  return totalOf(deletedCounts) === 1
+    ? `Sur cet appareil, ${deleted} a été supprimé : il le sera aussi sur votre compte et vos autres appareils, sauf s'il y a été modifié depuis.`
+    : `Sur cet appareil, ${deleted} ont été supprimés : ils le seront aussi sur votre compte et vos autres appareils, sauf s'ils y ont été modifiés depuis.`;
+}
+
+const BUSY = { send: "Synchronisation en cours…", decline: "Déconnexion…" } as const;
 
 /** « Exporter tout d'abord » : la même sauvegarde que le panneau Données, lue au moment du clic. */
 function ExportAllButton({ disabled }: { disabled: boolean }) {
@@ -75,8 +94,13 @@ export function ConsentPrompt({ user, onSend, onDecline, ...request }: ConsentPr
   const [pending, setPending] = useState<keyof typeof BUSY | null>(null);
   const [error, setError] = useState<string | null>(null);
   const contentId = useId();
+  const deletionId = useId();
   const otherAccountId = useId();
   const declineHelpId = useId();
+  const hasContent = contentOf(localCounts) !== null;
+  const content = contentSentences(request);
+  const conflict = conflictSentence(request);
+  const deletion = deletionSentence(request);
 
   async function run(kind: keyof typeof BUSY, action: () => Promise<void>) {
     if (pending) return;
@@ -99,20 +123,22 @@ export function ConsentPrompt({ user, onSend, onDecline, ...request }: ConsentPr
       </p>
       {alreadySyncing && (
         <p>
-          La synchronisation est en pause en attendant votre réponse, y compris pour vos
-          personnages. Voulez-vous envoyer aussi vos sorts à ce compte ?
+          Vos sorts peuvent maintenant se synchroniser aussi. En attendant votre réponse, la
+          synchronisation est en pause, y compris pour vos personnages.
         </p>
       )}
-      <p>
-        <span id={contentId}>{contentSentences(request)}</span>
-        {!alreadySyncing && " Rien n’est envoyé avant votre réponse."}
-      </p>
+      {content && <p id={contentId}>{content}</p>}
+      {/* Pas dans la description du bouton : elle serait trop longue à écouter. */}
+      {conflict && <p>{conflict}</p>}
+      {deletion && <p id={deletionId}>{deletion}</p>}
+      {!alreadySyncing && <p>Rien n&rsquo;est envoyé avant votre réponse.</p>}
       {otherAccount && (
         <p id={otherAccountId} className="flex items-start gap-2 rounded-md border p-3">
           <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
           <span>
             <strong className="font-semibold">Attention :</strong> cet appareil a déjà été
-            synchronisé avec un autre compte. Son contenu s&rsquo;ajoutera à celui de ce compte.
+            synchronisé avec un autre compte.
+            {hasContent && " Son contenu s’ajoutera à celui de ce compte."}
           </span>
         </p>
       )}
@@ -125,11 +151,17 @@ export function ConsentPrompt({ user, onSend, onDecline, ...request }: ConsentPr
           type="button"
           className={WAITING}
           aria-disabled={pending !== null}
-          aria-describedby={otherAccount ? `${contentId} ${otherAccountId}` : contentId}
+          aria-describedby={[
+            content && contentId,
+            deletion && deletionId,
+            otherAccount && otherAccountId,
+          ]
+            .filter(Boolean)
+            .join(" ")}
           onClick={() => void run("send", onSend)}
         >
-          {pending === "send" ? <PendingIcon visible /> : <CloudUpload aria-hidden />}
-          {contentOf(localCounts) === null ? "Synchroniser cet appareil" : "Envoyer à mon compte"}
+          {pending === "send" ? <PendingIcon visible /> : <RefreshCw aria-hidden />}
+          {hasContent ? "Réunir avec mon compte" : "Synchroniser cet appareil"}
         </Button>
         <ExportAllButton disabled={pending !== null} />
       </div>

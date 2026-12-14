@@ -57,6 +57,7 @@ describe("checkConsent (#242)", () => {
     expect(await check(ALICE)).toEqual({
       status: "needed",
       localCounts: { character: 1 },
+      deletedCounts: { character: 1 },
       unreadable: [],
       alreadySyncing: false,
       otherAccount: false,
@@ -70,6 +71,7 @@ describe("checkConsent (#242)", () => {
     expect(await check(ALICE)).toMatchObject({
       status: "needed",
       localCounts: { character: 0 },
+      deletedCounts: { character: 1 },
     });
   });
 
@@ -93,6 +95,7 @@ describe("checkConsent (#242)", () => {
     expect(await check(BOB)).toEqual({
       status: "needed",
       localCounts: { character: 1 },
+      deletedCounts: {},
       unreadable: [],
       alreadySyncing: false,
       otherAccount: true,
@@ -103,6 +106,18 @@ describe("checkConsent (#242)", () => {
     await characters.create(makeTestCharacter({ id: "yomi" }));
     await spells.upsertMany([makeTestSpell({ id: "soin" }), makeTestSpell({ id: "aide" })]);
     expect(await check(ALICE)).toMatchObject({ localCounts: { character: 1, spell: 2 } });
+  });
+
+  it("compte les suppressions par sorte, à côté de ce qui reste visible (#254)", async () => {
+    await characters.create(makeTestCharacter({ id: "yomi" }));
+    await spells.upsertMany(["soin", "aide", "lueur"].map((id) => makeTestSpell({ id })));
+    await spells.delete("aide");
+    await spells.delete("lueur");
+    expect(await check(ALICE)).toMatchObject({
+      localCounts: { character: 1, spell: 1 },
+      deletedCounts: { spell: 2 },
+    });
+    expect(await check(ALICE)).not.toHaveProperty("deletedCounts.character");
   });
 
   it("demande pour un appareil qui n'a que des sorts", async () => {
@@ -119,6 +134,7 @@ describe("checkConsent (#242)", () => {
       expect(await check(ALICE)).toEqual({
         status: "needed",
         localCounts: { spell: 1 },
+        deletedCounts: {},
         unreadable: [],
         alreadySyncing: true,
         otherAccount: false,

@@ -74,7 +74,7 @@ test.describe("synchronisation entre deux appareils", { tag: "@supabase" }, () =
       await signInWithCode(a, stack, email);
       const consent = a.getByRole("heading", {
         level: 2,
-        name: "Envoyer les données de cet appareil ?",
+        name: "Réunir cet appareil et votre compte ?",
       });
       await expect(consent).toBeFocused();
       await expect(
@@ -102,7 +102,7 @@ test.describe("synchronisation entre deux appareils", { tag: "@supabase" }, () =
       ).toBeLessThanOrEqual(0);
       await a.setViewportSize({ width: 1280, height: 720 });
       await pending.click();
-      await a.getByRole("button", { name: "Envoyer à mon compte" }).click();
+      await a.getByRole("button", { name: "Réunir avec mon compte" }).click();
       await expect(a.getByRole("heading", { level: 2, name: "Connecté" })).toBeFocused();
       // Le premier envoi peut durer : sa fin s'annonce (WCAG 4.1.3).
       await expect(a.getByRole("status").filter({ hasText: /\S/ })).toHaveText(
@@ -166,7 +166,7 @@ test.describe("synchronisation entre deux appareils", { tag: "@supabase" }, () =
       await a.goto("/?demo=1");
       await expect(a.getByRole("link", { name: `Modifier ${caster.name}` })).toBeVisible();
       await a.goto(await generateSignInLink(stack, email, new URL("/account", baseURL).href));
-      await a.getByRole("button", { name: "Envoyer à mon compte" }).click();
+      await a.getByRole("button", { name: "Réunir avec mon compte" }).click();
       await expectSynced(a);
 
       // Second appareil, vide : la fiche reçue montre ses sorts, la bibliothèque les a tous.
