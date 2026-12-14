@@ -53,8 +53,9 @@ export function DataPanel() {
           <SheetHeader>
             <SheetTitle>Import / Export</SheetTitle>
             <SheetDescription>
-              Vos données sont enregistrées dans ce navigateur, et dans votre compte si cet appareil
-              est synchronisé. Exportez-les régulièrement pour en garder une sauvegarde.
+              Vos personnages et vos sorts sont enregistrés dans ce navigateur, et dans votre compte
+              si cet appareil est synchronisé. Exportez-les régulièrement pour les sauvegarder ou
+              les transférer.
             </SheetDescription>
           </SheetHeader>
 

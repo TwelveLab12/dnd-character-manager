@@ -190,7 +190,7 @@ describe("CharacterList", () => {
     await user.click(screen.getByRole("button", { name: /import \/ export/i }));
     const panel = await screen.findByRole("dialog", { name: /import \/ export/i });
     expect(panel).toHaveAccessibleDescription(
-      /dans ce navigateur, et dans votre compte si cet appareil est synchronisé\./,
+      /^Vos personnages et vos sorts sont enregistrés dans ce navigateur, et dans votre compte si cet appareil est synchronisé\./,
     );
     // Rien à exporter tant qu'il n'y a pas de données.
     expect(within(panel).getByRole("button", { name: /exporter les personnages/i })).toBeDisabled();
