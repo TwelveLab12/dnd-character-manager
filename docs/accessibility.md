@@ -113,7 +113,8 @@ Passer le HTML rendu d'une page dans le validateur du W3C (RGAA 8.2).
 ## Essais manuels
 
 Chaque essai fait à la main est daté, avec son environnement, ce qu'il a vérifié et ce qu'il n'a
-pas vérifié. Ce n'est pas un audit : un essai conforme ne vaut pas déclaration de conformité.
+pas vérifié. Ce n'est pas un audit : un essai sans défaut constaté ne vaut pas déclaration de
+conformité.
 
 ### Compte et synchronisation, 15/12/2026 ([#262](https://github.com/TwelveLab12/dnd-character-manager/issues/262))
 
@@ -123,7 +124,7 @@ pas vérifié. Ce n'est pas un audit : un essai conforme ne vaut pas déclaratio
 - **Pages :** `/account` dans ses cinq états (déconnecté, code, accord, connecté, hors ligne), et
   l'accueil avec un compte connecté.
 
-**Conforme au lecteur d'écran :**
+#### Lecteur d'écran : sans défaut constaté, sauf #268
 
 - Demande et saisie du code : les erreurs (« Saisissez votre adresse e-mail. », « Le code compte 6
   chiffres. ») sont annoncées, et le champ se dit invalide.
@@ -141,16 +142,21 @@ pas vérifié. Ce n'est pas un audit : un essai conforme ne vaut pas déclaratio
 - Déconnexion et refus de l'accord : le focus va au titre « Se connecter », sans annonce de
   synchronisation.
 
-**Conforme au clavier seul :** lien d'évitement, ordre de tabulation, focus visible (titres
-focalisés par script compris), aucun piège ; hors ligne, le bouton inactif reste focalisable.
+#### Clavier seul : sans défaut constaté
 
-**Conforme au zoom 200 % et 400 % :** ni défilement horizontal, ni texte masqué ou superposé, dans
-les cinq états.
+Lien d'évitement, ordre de tabulation, focus visible (titres focalisés par script compris), aucun
+piège ; hors ligne, le bouton inactif reste focalisable.
 
-**Défaut :** [#268](https://github.com/TwelveLab12/dnd-character-manager/issues/268), la
-confirmation d'envoi du code n'est pas annoncée à l'arrivée sur le champ du code.
+#### Zoom 200 % et 400 % : sans défaut constaté
 
-**Observations, sans défaut :**
+Ni défilement horizontal, ni texte masqué ou superposé, dans les cinq états.
+
+#### Défaut
+
+[#268](https://github.com/TwelveLab12/dnd-character-manager/issues/268) : la confirmation d'envoi
+du code n'est pas annoncée à l'arrivée sur le champ du code.
+
+#### Observations, sans défaut
 
 - En mode navigation, NVDA ne lit pas d'office la description d'un bouton atteint avec Tab. Les
   phrases qu'elle reprend sont visibles juste au-dessus des boutons de l'accord.
@@ -159,13 +165,17 @@ confirmation d'envoi du code n'est pas annoncée à l'arrivée sur le champ du c
 - Sur la base locale, les messages d'attente (« Envoi du code… », « Vérification du code… »,
   « Déconnexion… ») ne s'entendent pas : l'action finit avant. Le déplacement du focus dit le
   résultat.
-- Sur l'accueil, NVDA a dit « cliquable » sans qu'on sache sur quel élément. Aucun élément non
-  interactif de la page ne porte de gestionnaire de clic.
 
-**Non vérifié :** VoiceOver et TalkBack ; NVDA avec Chrome ou Edge ; un réseau lent, où les
-messages d'attente comptent (voir aussi
-[#264](https://github.com/TwelveLab12/dnd-character-manager/issues/264)) ; le contraste élevé de
-Windows ; le zoom sur mobile.
+#### Non vérifié
+
+- VoiceOver et TalkBack ; NVDA avec Chrome ou Edge.
+- Un réseau lent, où les messages d'attente comptent (voir aussi
+  [#264](https://github.com/TwelveLab12/dnd-character-manager/issues/264)).
+- Le contraste élevé de Windows ; le zoom sur mobile.
+- Sur l'accueil, NVDA a dit « cliquable » sans qu'on sache sur quel élément (RGAA 7.1 si un élément
+  non interactif est exposé comme cliquable). Aucun `onClick` ni écouteur de clic du code de la page
+  n'est posé sur un élément non interactif, ce qui n'exclut pas un écouteur posé par une
+  bibliothèque. Pour l'identifier : se placer sur l'élément annoncé, puis NVDA+F1.
 
 ## Écarts ouverts
 
@@ -222,10 +232,10 @@ Relevé en préparant [#257](https://github.com/TwelveLab12/dnd-character-manage
 Relevés pendant l'essai du compte de
 [#262](https://github.com/TwelveLab12/dnd-character-manager/issues/262) :
 
-- [#264](https://github.com/TwelveLab12/dnd-character-manager/issues/264) — un long envoi : après
-  cinq tours, l'icône de synchronisation s'arrête (WCAG 2.2.2), et rien de visible sur l'accueil ne
-  dit que l'envoi continue. Une amélioration plutôt qu'une non-conformité : l'état reste dans le
-  nom du lien « Compte ».
+- [#264](https://github.com/TwelveLab12/dnd-character-manager/issues/264) — un long envoi :
+  l'icône de synchronisation s'arrête après cinq tours, comme le demandent WCAG 2.2.2 et RGAA 13.8,
+  et rien de visible sur l'accueil ne dit ensuite que l'envoi continue. Une amélioration plutôt
+  qu'une non-conformité : l'état reste dans la forme de l'icône et dans le nom du lien « Compte ».
 - [#268](https://github.com/TwelveLab12/dnd-character-manager/issues/268) — connexion : la
   confirmation d'envoi du code n'est pas annoncée à l'arrivée sur le champ du code (RGAA 7.5,
   WCAG 4.1.3).
