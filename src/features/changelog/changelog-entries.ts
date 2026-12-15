@@ -22,14 +22,14 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     title: "Un compte pour retrouver vos personnages sur tous vos appareils",
     changes: [
       "Un compte, facultatif, retrouve vos personnages et vos sorts sur tous vos appareils. Sans compte, rien ne change : tout reste sur l’appareil.",
-      "Avec un compte, une fiche modifiée sur un appareil, journal compris, arrive sur les autres. Un sort importé, modifié ou supprimé aussi.",
+      "Avec un compte, une fiche modifiée sur un appareil arrive sur les autres, journal compris. Un sort importé, modifié ou supprimé aussi.",
       "L’application marche toujours hors ligne : vos modifications partent au retour du réseau.",
-      "Si la même fiche est modifiée sur deux appareils, c’est la modification la plus récente qui est gardée.",
-      "L’historique de jeu reste sur chaque appareil.",
+      "Si la même fiche est modifiée sur deux appareils, c’est la version modifiée en dernier qui est gardée, en entier : les deux ne se combinent pas.",
+      "L’historique du mode jeu (bouton « Historique ») reste sur chaque appareil.",
       "Les comptes s’ouvrent pour l’instant sur invitation. On se connecte depuis « Compte », sur l’accueil, avec un code reçu par e-mail : aucun mot de passe.",
     ],
     action:
-      "Connectez-vous d’abord sur l’appareil dont la bibliothèque de sorts fait référence, et répondez à sa question d’accord avant celle des autres appareils. Les personnages de démo partent vers le compte comme les vôtres, avec 162 sorts : ne les chargez pas sur un appareil connecté, et si un appareil les a déjà, ne le réunissez pas avec votre compte pour l’instant.",
+      "Avec un compte, connectez-vous d’abord sur l’appareil dont vous voulez garder la bibliothèque de sorts : en cas de doute, ses sorts l’emportent sur ceux des autres appareils. Répondez à sa question « Réunir cet appareil et votre compte ? » avant de connecter les autres. Les personnages de démo et leurs 162 sorts partent vers le compte comme les vôtres : ne les chargez pas sur un appareil connecté. Sur un appareil qui les a déjà, répondez « Ne pas synchroniser cet appareil » pour l’instant.",
   },
   {
     id: "2026-12-11-import-older-version",
